@@ -1,4 +1,4 @@
-import { StrictMode } from 'react'
+import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider, createBrowserRouter } from 'react-router-dom'
@@ -57,11 +57,17 @@ const router = createBrowserRouter([
   },
 ])
 
+function InstallBanner() {
+  const [path, setPath] = useState(router.state.location.pathname)
+  useEffect(() => router.subscribe(state => setPath(state.location.pathname)), [])
+  return <InstallPromptBanner pathname={path} />
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
-      <InstallPromptBanner />
+      <InstallBanner />
     </QueryClientProvider>
   </StrictMode>,
 )

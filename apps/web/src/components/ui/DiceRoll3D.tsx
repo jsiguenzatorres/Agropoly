@@ -10,6 +10,8 @@ import { Canvas } from '@react-three/fiber'
 import { Physics, RigidBody, CuboidCollider, type RapierRigidBody } from '@react-three/rapier'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Text } from '@react-three/drei'
+// Fuente local: sin esto troika descarga la tipografía de un CDN y los números no se ven sin internet.
+import diceFontUrl from '@fontsource/playfair-display/files/playfair-display-latin-900-normal.woff?url'
 import type { Group } from 'three'
 
 interface Props {
@@ -66,12 +68,12 @@ function DieMesh({ value, position, seed }: { value: number; position: [number, 
           <meshStandardMaterial color="#FDF8EE" roughness={0.6} metalness={0.05} />
         </mesh>
         {/* Numbers on each face (1..6) */}
-        <Text position={[0, 0.51, 0]}  rotation={[-Math.PI / 2, 0, 0]} fontSize={0.55} color="#5C3A1E" anchorX="center" anchorY="middle">1</Text>
-        <Text position={[0, -0.51, 0]} rotation={[ Math.PI / 2, 0, 0]} fontSize={0.55} color="#5C3A1E" anchorX="center" anchorY="middle">6</Text>
-        <Text position={[0, 0, 0.51]}  rotation={[0, 0, 0]}            fontSize={0.55} color="#5C3A1E" anchorX="center" anchorY="middle">2</Text>
-        <Text position={[0, 0, -0.51]} rotation={[0, Math.PI, 0]}      fontSize={0.55} color="#5C3A1E" anchorX="center" anchorY="middle">5</Text>
-        <Text position={[ 0.51, 0, 0]} rotation={[0, Math.PI / 2, 0]}  fontSize={0.55} color="#5C3A1E" anchorX="center" anchorY="middle">3</Text>
-        <Text position={[-0.51, 0, 0]} rotation={[0, -Math.PI / 2, 0]} fontSize={0.55} color="#5C3A1E" anchorX="center" anchorY="middle">4</Text>
+        <Text font={diceFontUrl} position={[0, 0.51, 0]}  rotation={[-Math.PI / 2, 0, 0]} fontSize={0.55} color="#5C3A1E" anchorX="center" anchorY="middle">1</Text>
+        <Text font={diceFontUrl} position={[0, -0.51, 0]} rotation={[ Math.PI / 2, 0, 0]} fontSize={0.55} color="#5C3A1E" anchorX="center" anchorY="middle">6</Text>
+        <Text font={diceFontUrl} position={[0, 0, 0.51]}  rotation={[0, 0, 0]}            fontSize={0.55} color="#5C3A1E" anchorX="center" anchorY="middle">2</Text>
+        <Text font={diceFontUrl} position={[0, 0, -0.51]} rotation={[0, Math.PI, 0]}      fontSize={0.55} color="#5C3A1E" anchorX="center" anchorY="middle">5</Text>
+        <Text font={diceFontUrl} position={[ 0.51, 0, 0]} rotation={[0, Math.PI / 2, 0]}  fontSize={0.55} color="#5C3A1E" anchorX="center" anchorY="middle">3</Text>
+        <Text font={diceFontUrl} position={[-0.51, 0, 0]} rotation={[0, -Math.PI / 2, 0]} fontSize={0.55} color="#5C3A1E" anchorX="center" anchorY="middle">4</Text>
       </group>
     </RigidBody>
   )

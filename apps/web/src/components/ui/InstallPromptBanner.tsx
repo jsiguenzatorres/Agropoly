@@ -34,12 +34,13 @@ function isIosSafari(): boolean {
   return ios && webkitOnly
 }
 
-function inGame(): boolean {
-  const p = window.location.pathname
-  return p.startsWith('/game') || p.startsWith('/room')
+function inGame(pathname: string): boolean {
+  return pathname.startsWith('/game') || pathname.startsWith('/room')
 }
 
-export function InstallPromptBanner() {
+// `pathname` viene del router: el banner se oculta al entrar a una partida aunque
+// ya estuviera visible, y vuelve a mostrarse al regresar a otras pantallas.
+export function InstallPromptBanner({ pathname }: { pathname: string }) {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null)
   const [ready, setReady] = useState(false)
   const [visible, setVisible] = useState(false)
@@ -66,10 +67,10 @@ export function InstallPromptBanner() {
   }, [])
 
   useEffect(() => {
-    if (ready && (deferred || ios) && !inGame()) setVisible(true)
+    if (ready && (deferred || ios)) setVisible(true)
   }, [ready, deferred, ios])
 
-  if (!visible) return null
+  if (!visible || inGame(pathname)) return null
 
   const dismiss = () => {
     try { localStorage.setItem(DISMISS_KEY, String(Date.now())) } catch { /* ignore */ }
