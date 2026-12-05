@@ -1,4 +1,7 @@
 // Web Audio API sound synthesis — zero files, zero deps
+import { currentVariation, runWithVariation, wrapSfx } from './sfx-wrap'
+import { playHaptic } from './haptics'
+
 let _ctx: AudioContext | null = null
 
 function ctx(): AudioContext {
@@ -14,13 +17,14 @@ function tone(
   startDelay = 0,
 ) {
   const ac = ctx()
+  const v = currentVariation()
   const osc = ac.createOscillator()
   const g   = ac.createGain()
   osc.connect(g); g.connect(ac.destination)
   osc.type = type
-  osc.frequency.value = freq
+  osc.frequency.value = freq * v.pitch
   const t = ac.currentTime + startDelay
-  g.gain.setValueAtTime(vol, t)
+  g.gain.setValueAtTime(vol * v.volume, t)
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
   osc.start(t); osc.stop(t + dur + 0.01)
 }
@@ -36,10 +40,10 @@ function noise(dur: number, vol = 0.3) {
   const src = ac.createBufferSource()
   const g   = ac.createGain()
   src.buffer = buf; src.connect(g); g.connect(ac.destination)
-  g.gain.value = vol; src.start()
+  g.gain.value = vol * currentVariation().volume; src.start()
 }
 
-export const sfx = {
+const rawSfx = {
   step() {
     tone(660, 0.04, 'square', 0.08)
   },
@@ -70,9 +74,10 @@ export const sfx = {
     const g   = ac.createGain()
     osc.connect(g); g.connect(ac.destination)
     osc.type = 'sine'
-    osc.frequency.setValueAtTime(180, ac.currentTime)
-    osc.frequency.exponentialRampToValueAtTime(1200, ac.currentTime + 0.22)
-    g.gain.setValueAtTime(0.28, ac.currentTime)
+    const v = currentVariation()
+    osc.frequency.setValueAtTime(180 * v.pitch, ac.currentTime)
+    osc.frequency.exponentialRampToValueAtTime(1200 * v.pitch, ac.currentTime + 0.22)
+    g.gain.setValueAtTime(0.28 * v.volume, ac.currentTime)
     g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.28)
     osc.start(); osc.stop(ac.currentTime + 0.3)
   },
@@ -91,7 +96,9 @@ export const sfx = {
   win() {
     [523, 659, 784, 988, 1047, 1319].forEach((f, i) =>
       tone(f, 0.28, 'sine', 0.35, i * 0.11))
-    setTimeout(() => [523, 659, 784].forEach(f => tone(f, 0.5, 'sine', 0.25)), 700)
+    // El acorde final se programa con la misma variación que las notas iniciales
+    const v = currentVariation()
+    setTimeout(() => runWithVariation(v, () => [523, 659, 784].forEach(f => tone(f, 0.5, 'sine', 0.25))), 700)
   },
 
   // ── New SFX (Tier 4.5 — extended palette) ───────────────────────────────
@@ -169,3 +176,6 @@ export const sfx = {
     tone(1100, 0.05, 'sine', 0.15, 0.10)
   },
 }
+
+// Cada sonido varía un poco en tono/volumen y dispara su vibración (si existe patrón).
+export const sfx = wrapSfx(rawSfx, { onPlay: name => { playHaptic(name) } })

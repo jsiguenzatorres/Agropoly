@@ -13,6 +13,7 @@ import {
 } from '@agropoly/game-engine'
 import { TradeComposeModal } from './TradeModal'
 import { VoiceSettingsButton } from './VoiceSettingsButton'
+import { FxSettingsButton } from './FxSettingsButton'
 import { track } from '../../lib/analytics'
 import { aiShouldBuy, aiBuildPicks, aiAuctionBid } from '../../lib/ai'
 import { isVoiceCommandSupported, startVoiceCommands, type VoiceCommandHandle } from '../../lib/voice-command'
@@ -467,6 +468,11 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
           horizontal-scroll container (z-20, mobile) doesn't intercept its clicks. */}
       <div className="absolute top-12 left-36 sm:top-4 sm:left-[420px] z-30">
         <VoiceSettingsButton />
+      </div>
+
+      {/* Ajustes de efectos (vibración, calidad) — junto al botón de voz */}
+      <div className="absolute top-12 left-[15.5rem] sm:top-4 sm:left-[560px] z-30">
+        <FxSettingsButton />
       </div>
 
       {/* BFA brand watermark — desktop only, bottom-right corner, subtle */}
