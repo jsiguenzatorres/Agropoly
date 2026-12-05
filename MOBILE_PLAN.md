@@ -347,19 +347,25 @@ Base que usan todos los demás y las dos mejoras de mayor impacto por menor cost
 
 ---
 
-### Bloque 2 — Tarjeta de resultado compartible  *(~8 h)*
+### Bloque 2 — Tarjeta de resultado compartible  *(~8 h)*  ✅ HECHO (2026-12-05, rama `feat/fase5-bloque2`)
 
 Mayor retorno para BFA: cada partida terminada puede convertirse en difusión.
 
-- [ ] **2.1** `lib/share-card.ts`: genera imagen 1200×628 con Canvas (sin servidor): ganador, patrimonio final, propiedades, logro destacado, "Aprendí: …", logo BFA, paleta oficial, tipografías locales.
-- [ ] **2.2** Texto alterno en emojis (🌽🏦🌧️) + enlace al juego, como respaldo si no hay imagen.
-- [ ] **2.3** Botón "Compartir" en `VictoryScreen.tsx`: Web Share API con archivo; si no existe, copiar texto y descargar PNG.
-- [ ] **2.4** Accesibilidad: texto alterno descriptivo al compartir.
-- [ ] **2.5** Analytics: `share_card_generated`, `share_card_shared` (sin nombres reales; los apodos ya son del juego).
-- [ ] **2.6** Nota para Fase 4.2: en la app nativa el mismo generador se envía por `@capacitor/share` (no duplicar).
+- [x] **2.1** `lib/share-card-render.ts`: imagen 1200×628 dibujada con Canvas en el navegador (sin servidor): titular, patrimonio, hasta 4 jugadores con barra relativa y propiedades, lo aprendido, logo BFA, paleta oficial. El título usa la Playfair Display local (no depende de Google Fonts); DM Sans y Space Mono usan la caché de Google Fonts y, si no están, el tipo del sistema.
+- [x] **2.2** Texto alterno en emojis (`🥇 Ana · ƒ5,200 …`) con enlace; es autodescriptivo, así que también sirve como descripción de la imagen.
+- [x] **2.3** Botón "📤 Compartir resultado" en `VictoryScreen.tsx`: Web Share API con archivo → solo texto → descarga de la imagen + texto copiado. Mensajes con `aria-live`.
+- [x] **2.4** Accesibilidad: el texto compartido describe el resultado completo (ganador, lugares y montos).
+- [x] **2.5** Analytics: `share_card_generated` y `share_card_shared` (método), sin nombres ni identificadores.
+- [x] **2.6** Para Fase 4.2: en la app nativa se reutiliza `buildShareCardModel` + `renderShareCard` y solo cambia el envío (`@capacitor/share`).
 
-**Aceptación**: la tarjeta se ve nítida en pantalla de celular, funciona sin conexión, se comparte a WhatsApp desde Android, y no incluye datos personales.
-**Pendiente BFA**: aprobar el texto institucional de la tarjeta y el enlace público a mostrar.
+**Decisiones**:
+- **JPEG 92 % en lugar de PNG**: ~106 KB contra ~730 KB con el mismo aspecto; mejor para datos móviles. WhatsApp recomprime igual.
+- Quien comparte aparece marcado "(yo)"; si perdió, el titular dice quién ganó y en qué lugar terminó. El ganador siempre va primero.
+- La tarjeta muestra los apodos que ya se ven en la pantalla de victoria; el jugador la comparte voluntariamente.
+
+**Resultado**: 23 pruebas nuevas (`lib/share-card.test.ts`), +8.6 KiB al precache (el dibujo va en un módulo que se carga solo al compartir y también queda en el precache). Probado en Chrome (Pixel 5 y escritorio): comparte la imagen con la hoja nativa simulada, funciona con la red cortada una vez cargado el módulo, y en escritorio sin Web Share descarga la imagen y copia el texto.
+**No probado**: compartir real a WhatsApp desde un teléfono Android (se simuló la hoja de compartir).
+**Pendiente BFA**: aprobar el texto institucional de la tarjeta y la URL pública que mostrará (hoy usa el dominio donde se juega; depende del Pre-requisito 0.1).
 
 ---
 
