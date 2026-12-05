@@ -30,7 +30,7 @@ export default defineConfig({
       },
       workbox: {
         // Precache app shell + Three.js (large bundle worth caching)
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2,hdr}'],
         // The /game chunk is ~2.2 MB (default limit is 2 MiB): without this the
         // build fails and the game would not be playable offline.
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,

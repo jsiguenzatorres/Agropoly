@@ -1,5 +1,7 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls, Environment, Text, Html } from '@react-three/drei'
+// Fuente local para el texto 3D: sin esto troika la descarga de un CDN y falla sin internet.
+import boardFontUrl from '@fontsource/playfair-display/files/playfair-display-latin-900-normal.woff?url'
 import { EffectComposer, Bloom, Vignette, SMAA } from '@react-three/postprocessing'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import type { Group } from 'three'
@@ -460,6 +462,7 @@ function Board() {
       </mesh>
       {/* AGROPOLY text floating subtly above center */}
       <Text
+        font={boardFontUrl}
         position={[0, 0.05, -2.6]}
         rotation={[-Math.PI / 2, 0, 0]}
         fontSize={0.55}
@@ -473,6 +476,7 @@ function Board() {
         AGROPOLY
       </Text>
       <Text
+        font={boardFontUrl}
         position={[0, 0.05, 2.7]}
         rotation={[-Math.PI / 2, 0, Math.PI]}
         fontSize={0.32}
@@ -666,7 +670,7 @@ function Scene() {
         <AnimatedPlayerToken key={i} playerIndex={i} />
       ))}
       <LandingPulse />
-      <Environment preset="forest" />
+      <Environment files="/hdri/forest_slope_1k.hdr" />
       <AmbientParticles />
       <EffectComposer multisampling={0}>
         <Bloom intensity={0.55} luminanceThreshold={0.62} luminanceSmoothing={0.4} mipmapBlur />

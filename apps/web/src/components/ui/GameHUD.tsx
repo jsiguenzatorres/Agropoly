@@ -75,7 +75,7 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
     drawCard, applyCard, payJailFine, rollForJail, endTurn,
     build, sellBuilding, mortgage, unmortgage,
     placeBid, passAuction, auction,
-    useJailFreeCard,
+    useJailFreeCard: playJailFreeCard,
   } = src
   // Mascot/EduTip state lives only in the local gameStore — both modes use it
   const showMascot = useGameStore(s => s.showMascot)
@@ -250,11 +250,13 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
       }
       lastJailedRef.current[p.id] = p.jailFreeCards
     })
+  /* eslint-disable react-hooks/exhaustive-deps -- deps derivadas a propósito: solo reaccionar a cambios reales */
   }, [
     game?.board.map(s => s.buildings).join(','),
     game?.players.map(p => `${p.bankrupt}-${p.jailFreeCards}-${p.jailed}`).join(','),
     game?.climate,
-  ]) // eslint-disable-line react-hooks/exhaustive-deps
+  ])
+  /* eslint-enable react-hooks/exhaustive-deps */
 
   // Event log: capture turn transitions and dice rolls
   const lastTurnLogged = useRef<number>(-1)
@@ -356,12 +358,12 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
     const t = setTimeout(() => {
       const space = game.board[player.position]
       if      (pending === 'roll')       rollDice()
-      else if (pending === 'buy')        space && aiShouldBuy(player, space, game.board) ? confirmBuy() : skipBuy()
+      else if (pending === 'buy')        { if (space && aiShouldBuy(player, space, game.board)) confirmBuy(); else skipBuy() }
       else if (pending === 'pay_rent')   confirmRent()
       else if (pending === 'pay_tax')    confirmTax()
       else if (pending === 'cosecha' || pending === 'riesgo') drawCard()
       else if (pending === 'apply_card') applyCard()
-      else if (pending === 'jail_choice') player.jailFreeCards > 0 ? useJailFreeCard() : rollForJail()
+      else if (pending === 'jail_choice') { if (player.jailFreeCards > 0) playJailFreeCard(); else rollForJail() }
       else if (pending === 'end') {
         // Difficulty-aware build loop (uses aiBuildPicks). Re-query store after each build.
         let safety = 20
@@ -619,7 +621,7 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
               <>
                 {player.jailFreeCards > 0 && (
                   <button
-                    onClick={() => { sfx.jail(); useJailFreeCard() }}
+                    onClick={() => { sfx.jail(); playJailFreeCard() }}
                     className="btn-gold w-full"
                   >
                     🎟️ Usar Carta Libre ({player.jailFreeCards})

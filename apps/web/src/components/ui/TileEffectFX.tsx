@@ -70,7 +70,7 @@ export function TileEffectFX({ mode }: Props) {
   const game = useGameSource(mode).game
   const [bursts, setBursts] = useState<Burst[]>([])
   const lastPos = useRef<Record<string, number>>({})
-  let nextId = useRef(1)
+  const nextId = useRef(1)
 
   useEffect(() => {
     if (!game) return
@@ -85,8 +85,8 @@ export function TileEffectFX({ mode }: Props) {
         setBursts(bs => [...bs, { id, kind }])
         setTimeout(() => setBursts(bs => bs.filter(b => b.id !== id)), 2800)
         // Themed sound when applicable (only the most distinctive ones)
-        if (kind === 'go')       try { sfx.passGo() } catch {}
-        else if (kind === 'jail') try { sfx.bankruptcy() } catch {}
+        if (kind === 'go')       try { sfx.passGo() } catch { /* audio opcional */ }
+        else if (kind === 'jail') try { sfx.bankruptcy() } catch { /* audio opcional */ }
       }
       lastPos.current[p.id] = p.position
     })

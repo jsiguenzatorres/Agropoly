@@ -125,7 +125,7 @@ export function Celebrations({ mode }: Props) {
         if (ev.kind === 'hotel') sfx.hotel()
         else if (ev.kind === 'group') sfx.passGo()
         else sfx.achievement()
-      } catch {}
+      } catch { /* audio opcional */ }
       setTimeout(() => setActive(a => a?.id === ev.id ? null : a), 2800)
     }
   }, [game?.board.map(s => s.buildings).join(','), game?.players.map(p => p.properties.length).join(',')]) // eslint-disable-line react-hooks/exhaustive-deps

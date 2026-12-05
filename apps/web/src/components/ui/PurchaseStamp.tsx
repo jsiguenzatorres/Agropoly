@@ -38,7 +38,7 @@ export function PurchaseStamp({ mode }: Props) {
       if (!prev && cur) {
         const id = sp.id + Date.now()
         setStamps(s => [...s, { id, tileName: sp.name }])
-        try { sfx.buy() } catch {}
+        try { sfx.buy() } catch { /* audio opcional */ }
         setTimeout(() => setStamps(s => s.filter(st => st.id !== id)), 1800)
       }
       lastOwners.current[sp.id] = cur
