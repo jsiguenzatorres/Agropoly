@@ -385,17 +385,18 @@ Mayor retorno para BFA: cada partida terminada puede convertirse en difusión.
 
 ---
 
-### Bloque 4 — Escenografía viva  *(~14 h, el más grande)*
+### Bloque 4 — Escenografía viva  *(~14 h)*  ✅ HECHO
 
-- [ ] **4.1** Tablero vivo en reposo: nubes lentas, ciclo día/noche suave, brillo ligero (sin consumir batería en tier bajo).
-- [ ] **4.2** Fichas con animación propia (la mazorca rebota, la vaca mueve la cola) usando animación procedural, sin modelos pesados.
-- [ ] **4.3** Mejoras visibles en el paisaje: Punto de Atención = casita; Centro de Servicio BFA = edificio con bandera. Geometrías simples y reutilizadas.
-- [ ] **4.4** Clima por región (niebla en zonas altas, sol en costa), siempre dentro de la paleta BFA.
-- [ ] **4.5** Cámara cinematográfica corta al comprar o caer en Riesgo (acercar y volver, ≤ 1.2 s, omitible).
-- [ ] **4.6** Textura/HDR: reutilizar `forest_slope_1k.hdr`; no agregar mapas nuevos grandes.
+- [x] **4.1** Tablero vivo en reposo: la luz del sol cambia despacio (ciclo de 4 min, crema → dorado, ±10 % de intensidad, nunca oscurece) y 4 sombras de nubes cruzan el tablero. **Desviación:** son sombras, no nubes 3D, para no tapar casillas desde la vista aérea.
+- [x] **4.2** Fichas con gesto propio: maíz y milpa se mecen, café respira y gira, la vaca mueve la cola, el pez aletea, el tractor vibra. Fórmulas simples, desfasadas por jugador, sin modelos nuevos.
+- [x] **4.3** Construcciones: Punto de Atención = casita con puerta y ventana; Centro de Servicio BFA = edificio dorado con techo verde, puerta, ventanas y bandera que ondea. Geometrías compartidas y rebote al aparecer. **Cambio visible:** el hotel pasó de rojo a dorado/verde (paleta BFA, y el rojo no se distinguía del Riesgo).
+- [x] **4.4** Clima por zona, simplificado: neblina sobre Metapán, Chalatenango y Berlín (zona alta) y brillo de sol sobre Sonsonate, Usulután y La Unión (costa). **Desviación:** el motor no tiene datos de región ni altitud, así que la lista de casillas está fija en `scene-life.ts`; pendiente validar con BFA.
+- [x] **4.5** Cámara cinematográfica: zoom +20 % con desplazamiento hacia la casilla, 1.1 s, al comprar (`PurchaseStamp`) o al terminar de caminar a un Riesgo. Cualquier toque la omite. **Desviación:** usa zoom + desplazamiento de vista (no mueve la cámara) para no chocar con los controles orbitales.
+- [x] **4.6** Sin mapas nuevos: se sigue usando `forest_slope_1k.hdr`; la única textura nueva es un degradado de 128 px generado en canvas.
 
-**Aceptación**: partida completa sin tirones en tier medio; en tier bajo se queda la versión estática actual; sin nuevas descargas desde CDN (R6).
-**Riesgo**: rendimiento 3D en gama baja → se entrega por partes (4.1 y 4.3 primero, 4.5 al final).
+**Ajustes nuevos (panel ✨):** «Escenario vivo» y «Cámara cinematográfica». Ambos se apagan solos en calidad baja y con movimiento reducido (queda la escena estática de antes). La calidad Auto ahora reacciona en vivo si la sonda de FPS baja la gama.
+**Resultados:** 97 tests web (+24 nuevos) y 42 del motor en verde; typecheck/lint limpios; e2e 10/10; precache 6695.15 KiB (+9.4 KiB sobre el Bloque 3). En navegador: el zoom llega a 1.2×, no ocurre con el interruptor apagado, en calidad baja ni con movimiento reducido, y un toque lo cancela.
+**Pendiente:** ver la escena en un celular Android real (sombras de nubes, neblina y consumo de batería); en el sandbox el render es por software.
 
 ---
 

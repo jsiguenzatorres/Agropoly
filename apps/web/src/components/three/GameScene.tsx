@@ -4,7 +4,7 @@ import { OrbitControls, Environment, Text, Html } from '@react-three/drei'
 import boardFontUrl from '@fontsource/playfair-display/files/playfair-display-latin-900-normal.woff?url'
 import { EffectComposer, Bloom, Vignette, SMAA } from '@react-three/postprocessing'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import type { Group } from 'three'
+import type { Group, Mesh } from 'three'
 import { BOARD_DATA } from '@agropoly/game-engine'
 import {
   useActiveGame, useActiveBoardSpace, useActivePlayers,
@@ -15,6 +15,14 @@ import { sfx } from '../../lib/sfx'
 import { getTileTexture } from '../../lib/tile-texture'
 import { getCenterMapTexture } from '../../lib/es-map-texture'
 import { useInspectorStore } from '../../store/inspectorStore'
+import { currentFx } from '../../lib/fx-settings'
+import { useResolvedFx } from '../../lib/use-resolved-fx'
+import { tokenIdle } from '../../lib/scene-life'
+import { requestCameraShot } from '../../store/cameraFxStore'
+import {
+  BUILD_GEO, CinematicCamera, CloudShadows, LivingLights, PopIn, RegionWeather, WavingFlag,
+  facingRotation,
+} from './LivingScene'
 
 // ─── Colors ───────────────────────────────────────────────────────────────────
 
@@ -112,13 +120,19 @@ function OwnerDot({ id }: { id: number }) {
   )
 }
 
-function Buildings({ id }: { id: number }) {
+const HOUSE_WALL = '#4CAF70'
+const HOUSE_ROOF = '#2E5C3A'
+const HOUSE_DOOR = '#6B4423'
+const HOUSE_WINDOW = '#F5C518'
+
+function Buildings({ id, living }: { id: number; living: boolean }) {
   const space = useActiveBoardSpace(id)
   if (!space || space.type !== 'prop' || !space.buildings) return null
   const pos  = getBoardPosition(id)
   const side = getBoardSide(id)
   const lvl  = space.buildings
   const isHotel = lvl >= 5
+  const rotY = facingRotation(id)
 
   // Place buildings along the inner edge of the tile (toward board center)
   const inset = 0.30
@@ -129,22 +143,35 @@ function Buildings({ id }: { id: number }) {
   if (side === 'right')  cx -= inset
 
   if (isHotel) {
+    // Centro de Servicio BFA: edificio dorado con techo verde, franja crema, puerta, ventanas y bandera.
     return (
-      <group position={[cx, 0.08, cz]}>
-        <mesh castShadow>
-          <boxGeometry args={[0.32, 0.22, 0.20]} />
-          <meshStandardMaterial color="#C0392B" roughness={0.4} metalness={0.2} />
-        </mesh>
-        {/* roof */}
-        <mesh position={[0, 0.16, 0]} rotation={[0, Math.PI / 4, 0]}>
-          <coneGeometry args={[0.20, 0.10, 4]} />
-          <meshStandardMaterial color="#8E2618" roughness={0.5} />
-        </mesh>
+      <group position={[cx, 0.16, cz]} rotation={[0, rotY, 0]}>
+        <PopIn key="hotel" living={living}>
+          <mesh geometry={BUILD_GEO.body} castShadow>
+            <meshStandardMaterial color="#EFC03A" roughness={0.5} />
+          </mesh>
+          <mesh geometry={BUILD_GEO.slab} position={[0, 0.115, 0]} castShadow>
+            <meshStandardMaterial color="#1B6B2F" roughness={0.5} />
+          </mesh>
+          <mesh geometry={BUILD_GEO.band} position={[0, 0.06, 0]}>
+            <meshStandardMaterial color="#FDF8EE" roughness={0.4} />
+          </mesh>
+          <mesh geometry={BUILD_GEO.door} position={[0, -0.055, 0.112]}>
+            <meshStandardMaterial color="#1B6B2F" roughness={0.6} />
+          </mesh>
+          <mesh geometry={BUILD_GEO.window} position={[-0.11, -0.02, 0.112]}>
+            <meshStandardMaterial color="#9ED3F0" roughness={0.2} metalness={0.3} />
+          </mesh>
+          <mesh geometry={BUILD_GEO.window} position={[0.11, -0.02, 0.112]}>
+            <meshStandardMaterial color="#9ED3F0" roughness={0.2} metalness={0.3} />
+          </mesh>
+          <WavingFlag living={living} position={[0.14, 0.13, -0.06]} />
+        </PopIn>
       </group>
     )
   }
 
-  // 1-4 houses laid out along the long axis of the tile
+  // 1-4 Puntos de Atención: casitas con puerta y ventana, repartidas a lo largo de la casilla
   const vert = side === 'left' || side === 'right'
   const spacing = 0.16
   const start = -((lvl - 1) * spacing) / 2
@@ -153,16 +180,21 @@ function Buildings({ id }: { id: number }) {
     const hx = vert ? cx : cx + off
     const hz = vert ? cz + off : cz
     return (
-      <group key={i} position={[hx, 0.08, hz]}>
-        <mesh castShadow>
-          <boxGeometry args={[0.13, 0.13, 0.13]} />
-          <meshStandardMaterial color="#4CAF70" roughness={0.5} metalness={0.1} />
-        </mesh>
-        {/* roof */}
-        <mesh position={[0, 0.10, 0]} rotation={[0, Math.PI / 4, 0]}>
-          <coneGeometry args={[0.10, 0.07, 4]} />
-          <meshStandardMaterial color="#2E5C3A" roughness={0.6} />
-        </mesh>
+      <group key={i} position={[hx, 0.08, hz]} rotation={[0, rotY, 0]}>
+        <PopIn living={living}>
+          <mesh geometry={BUILD_GEO.wall} castShadow>
+            <meshStandardMaterial color={HOUSE_WALL} roughness={0.5} metalness={0.1} />
+          </mesh>
+          <mesh geometry={BUILD_GEO.roof} position={[0, 0.10, 0]} rotation={[0, Math.PI / 4, 0]}>
+            <meshStandardMaterial color={HOUSE_ROOF} roughness={0.6} />
+          </mesh>
+          <mesh geometry={BUILD_GEO.doorZ} position={[-0.025, -0.03, 0.067]}>
+            <meshStandardMaterial color={HOUSE_DOOR} roughness={0.7} />
+          </mesh>
+          <mesh geometry={BUILD_GEO.windowZ} position={[0.03, 0.02, 0.067]}>
+            <meshStandardMaterial color={HOUSE_WINDOW} emissive={HOUSE_WINDOW} emissiveIntensity={0.35} />
+          </mesh>
+        </PopIn>
       </group>
     )
   })
@@ -177,7 +209,7 @@ const TOKEN_MASCOT_EMOJI: Record<string, string> = {
 
 // ─── Token shapes per tokenId ──────────────────────────────────────────────
 
-function TokenShape({ tokenId, color }: { tokenId: string; color: string }) {
+function TokenShape({ tokenId, color, tailRef }: { tokenId: string; color: string; tailRef?: React.RefObject<Group> }) {
   switch (tokenId) {
     case 'maiz':
       return (
@@ -212,6 +244,13 @@ function TokenShape({ tokenId, color }: { tokenId: string; color: string }) {
             <boxGeometry args={[0.14, 0.12, 0.12]} />
             <meshStandardMaterial color={color} roughness={0.5} />
           </mesh>
+          {/* cola (se mueve con el escenario vivo) */}
+          <group ref={tailRef} position={[0, 0.05, -0.075]}>
+            <mesh position={[0, -0.05, 0]}>
+              <cylinderGeometry args={[0.012, 0.012, 0.1, 6]} />
+              <meshStandardMaterial color="#C9C9C9" roughness={0.6} />
+            </mesh>
+          </group>
         </group>
       )
     case 'tractor':
@@ -258,11 +297,13 @@ function TokenShape({ tokenId, color }: { tokenId: string; color: string }) {
             <sphereGeometry args={[0.12, 10, 8]} />
             <meshStandardMaterial color={color} roughness={0.15} metalness={0.5} emissive={color} emissiveIntensity={0.2} />
           </mesh>
-          {/* cola */}
-          <mesh position={[-0.16, 0, 0]} rotation={[0, 0, Math.PI / 4]}>
-            <coneGeometry args={[0.06, 0.10, 4]} />
-            <meshStandardMaterial color={color} roughness={0.2} metalness={0.4} />
-          </mesh>
+          {/* cola (aleteo con el escenario vivo) */}
+          <group ref={tailRef} position={[-0.14, 0, 0]}>
+            <mesh position={[-0.02, 0, 0]} rotation={[0, 0, Math.PI / 4]}>
+              <coneGeometry args={[0.06, 0.10, 4]} />
+              <meshStandardMaterial color={color} roughness={0.2} metalness={0.4} />
+            </mesh>
+          </group>
         </group>
       )
     default:
@@ -300,7 +341,7 @@ const STEP_INTERVAL = 0.13  // seconds per space
 // (move_to, go_to_jail) skip this wait because lastDice didn't change.
 const DICE_SETTLE_MS = 2000
 
-function AnimatedPlayerToken({ playerIndex }: { playerIndex: number }) {
+function AnimatedPlayerToken({ playerIndex, living }: { playerIndex: number; living: boolean }) {
   const game      = useActiveGame()
   const gameId    = useActiveGameId()
   const setMoving = useActiveSetMoving()
@@ -316,6 +357,8 @@ function AnimatedPlayerToken({ playerIndex }: { playerIndex: number }) {
   const groupRef   = useRef<Group>(null)
   const bobTimer   = useRef(0)
   const lastDiceRef = useRef<string | null>(null)
+  const shapeRef   = useRef<Mesh>(null)
+  const tailRef    = useRef<Group>(null)
 
   // Reset visual pos when new game starts
   useEffect(() => {
@@ -345,7 +388,7 @@ function AnimatedPlayerToken({ playerIndex }: { playerIndex: number }) {
     return () => clearTimeout(t)
   }, [player?.position]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  useFrame((_, delta) => {
+  useFrame(({ clock }, delta) => {
     if (!groupRef.current || !player) return
 
     // Step animation
@@ -356,12 +399,34 @@ function AnimatedPlayerToken({ playerIndex }: { playerIndex: number }) {
         const next = stepQueue.current.shift()!
         setVisualPos(next)
         sfx.step()
-        if (stepQueue.current.length === 0) setMoving(false)
+        if (stepQueue.current.length === 0) {
+          setMoving(false)
+          // Toma corta de cámara al caer en Riesgo (4.5); las compras la piden desde PurchaseStamp.
+          if (BOARD_DATA[next]?.type === 'riesgo') {
+            const p = getBoardPosition(next)
+            requestCameraShot('riesgo', [p[0], p[2]], currentFx().cinematic)
+          }
+        }
       }
       // Arc Y during movement
       const progress = stepTimer.current / STEP_INTERVAL
       groupRef.current.position.y = 0.06 + Math.sin(progress * Math.PI) * 0.25
+      resetIdle()
     } else {
+      // Animación propia en reposo (4.2): cada ficha con su gesto, desfasadas entre sí
+      if (living && shapeRef.current) {
+        const idle = tokenIdle(player.tokenId, clock.elapsedTime + playerIndex * 1.7)
+        shapeRef.current.rotation.z = idle.rotZ
+        shapeRef.current.rotation.y = idle.rotY
+        shapeRef.current.scale.y = idle.scaleY
+        if (tailRef.current) {
+          // la cola de la vaca se mece de lado; la del pez aletea
+          if (player.tokenId === 'vaca') tailRef.current.rotation.z = idle.tail
+          else tailRef.current.rotation.y = idle.tail
+        }
+      } else {
+        resetIdle()
+      }
       // Idle bob for active player
       const isActive = playerIndex === curIdx
       if (isActive) {
@@ -372,6 +437,15 @@ function AnimatedPlayerToken({ playerIndex }: { playerIndex: number }) {
       }
     }
   })
+
+  function resetIdle() {
+    const m = shapeRef.current
+    if (m && (m.rotation.z !== 0 || m.rotation.y !== 0 || m.scale.y !== 1)) {
+      m.rotation.set(0, 0, 0)
+      m.scale.y = 1
+    }
+    if (tailRef.current) tailRef.current.rotation.set(0, 0, 0)
+  }
 
   if (!player || player.bankrupt) return null
   const basePos  = getBoardPosition(visualPos)
@@ -387,8 +461,8 @@ function AnimatedPlayerToken({ playerIndex }: { playerIndex: number }) {
         <meshStandardMaterial color={color} roughness={0.4} metalness={0.5} />
       </mesh>
       {/* Token shape */}
-      <mesh castShadow position={[0, 0.14, 0]}>
-        <TokenShape tokenId={player.tokenId} color={color} />
+      <mesh ref={shapeRef} castShadow position={[0, 0.14, 0]}>
+        <TokenShape tokenId={player.tokenId} color={color} tailRef={tailRef} />
       </mesh>
       {/* Mascot emoji badge above the piece — HTML overlay so OS emoji renders.
           The active player's badge is larger, gold-ringed and pulses so it's
@@ -621,17 +695,6 @@ function AmbientParticles() {
   )
 }
 
-function Lights() {
-  return (
-    <>
-      <ambientLight intensity={0.5} />
-      <directionalLight position={[6, 10, 6]} intensity={1.4} castShadow
-        shadow-mapSize={[2048, 2048]} color="#FDF8EE" />
-      <pointLight position={[0, 4, 0]} intensity={1.0} color="#F5C518" distance={10} decay={2} />
-    </>
-  )
-}
-
 // ─── Scene ────────────────────────────────────────────────────────────────────
 
 function ResponsiveCamera() {
@@ -658,16 +721,21 @@ function ResponsiveCamera() {
 
 function Scene() {
   const game = useActiveGame()
+  const fx = useResolvedFx()
+  const living = fx.scenery
   return (
     <>
       <ResponsiveCamera />
-      <Lights />
+      <CinematicCamera />
+      <LivingLights living={living} />
       <Board />
+      <CloudShadows living={living} />
+      <RegionWeather living={living} />
       {BOARD_DATA.map(s => <BoardTile  key={s.id}        id={s.id} />)}
       {BOARD_DATA.map(s => <OwnerDot   key={`d${s.id}`}  id={s.id} />)}
-      {BOARD_DATA.map(s => <Buildings  key={`b${s.id}`}  id={s.id} />)}
+      {BOARD_DATA.map(s => <Buildings  key={`b${s.id}`}  id={s.id} living={living} />)}
       {game?.players.map((_, i) => (
-        <AnimatedPlayerToken key={i} playerIndex={i} />
+        <AnimatedPlayerToken key={i} playerIndex={i} living={living} />
       ))}
       <LandingPulse />
       <Environment files="/hdri/forest_slope_1k.hdr" />

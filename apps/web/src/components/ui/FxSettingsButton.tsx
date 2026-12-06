@@ -47,6 +47,8 @@ export function FxSettingsButton() {
   const shake = useFxSettings(s => s.shake)
   const particles = useFxSettings(s => s.particles)
   const ambience = useFxSettings(s => s.ambience)
+  const scenery = useFxSettings(s => s.scenery)
+  const cinematic = useFxSettings(s => s.cinematic)
   const quality = useFxSettings(s => s.quality)
   const set = useFxSettings(s => s.set)
 
@@ -59,7 +61,7 @@ export function FxSettingsButton() {
 
   const tier = detectTier()
   const reduced = prefersReducedMotion()
-  const resolved = resolveFx({ haptics, shake, particles, ambience, quality }, tier, reduced)
+  const resolved = resolveFx({ haptics, shake, particles, ambience, scenery, cinematic, quality }, tier, reduced)
   const hapticsSupported = isHapticsSupported()
 
   function change<K extends keyof FxSettings>(key: K, value: FxSettings[K]) {
@@ -117,6 +119,20 @@ export function FxSettingsButton() {
               on={particles}
               disabled={reduced}
               onToggle={() => change('particles', !particles)}
+            />
+            <ToggleRow
+              title="Escenario vivo"
+              hint={motionHint(resolved.quality === 'baja' ? 'No se aplica en calidad baja' : 'Luz que cambia, nubes, neblina y fichas animadas')}
+              on={scenery}
+              disabled={reduced}
+              onToggle={() => change('scenery', !scenery)}
+            />
+            <ToggleRow
+              title="Cámara cinematográfica"
+              hint={motionHint(resolved.quality === 'baja' ? 'No se aplica en calidad baja' : 'Acerca la vista al comprar o caer en Riesgo; toca para omitir')}
+              on={cinematic}
+              disabled={reduced}
+              onToggle={() => change('cinematic', !cinematic)}
             />
 
             <div>

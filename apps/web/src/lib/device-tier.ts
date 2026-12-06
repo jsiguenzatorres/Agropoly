@@ -43,7 +43,19 @@ let cachedTier: DeviceTier | null = null
 let measuredLow = false
 
 /** Resultado de la medición de FPS: si el equipo va lento, la gama baja para esta sesión. */
-export function setMeasuredLow(low: boolean): void { measuredLow = low }
+export function setMeasuredLow(low: boolean): void {
+  if (measuredLow === low) return
+  measuredLow = low
+  tierListeners.forEach(l => l())
+}
+
+const tierListeners = new Set<() => void>()
+
+/** Avisa cuando la medición de FPS cambia la gama (para que la escena se ajuste sola). */
+export function onTierChange(listener: () => void): () => void {
+  tierListeners.add(listener)
+  return () => { tierListeners.delete(listener) }
+}
 
 export function detectTier(): DeviceTier {
   if (measuredLow) return 'low'

@@ -6,6 +6,8 @@ import { useGameSource } from '../../store/useGameSource'
 import { sfx } from '../../lib/sfx'
 import { currentFx } from '../../lib/fx-settings'
 import { scaledCount } from '../../lib/fx-math'
+import { getBoardPosition } from '../../lib/board-positions'
+import { requestCameraShot } from '../../store/cameraFxStore'
 
 const LEAVES = ['🌿', '🌽', '☕', '✨']
 
@@ -43,6 +45,8 @@ export function PurchaseStamp({ mode }: Props) {
         const id = sp.id + Date.now()
         setStamps(s => [...s, { id, tileName: sp.name }])
         try { sfx.buy() } catch { /* audio opcional */ }
+        const bp = getBoardPosition(sp.id)
+        requestCameraShot('buy', [bp[0], bp[2]], currentFx().cinematic)
         setTimeout(() => setStamps(s => s.filter(st => st.id !== id)), 1800)
       }
       lastOwners.current[sp.id] = cur

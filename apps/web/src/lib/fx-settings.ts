@@ -1,4 +1,4 @@
-// Ajustes de efectos (vibración, sacudida, partículas, ambiente, calidad).
+// Ajustes de efectos (vibración, sacudida, partículas, ambiente, escenario, cámara, calidad).
 // Se guardan en localStorage. Cada bloque de la Fase 5 agrega su fila al panel
 // cuando su efecto existe; los demás ya tienen su clave aquí para no migrar después.
 
@@ -15,6 +15,10 @@ export interface FxSettings {
   shake: boolean
   particles: boolean
   ambience: boolean
+  /** Escenario vivo: luz que cambia, nubes, neblina, fichas y banderas animadas. */
+  scenery: boolean
+  /** Zoom corto de cámara al comprar o caer en Riesgo. */
+  cinematic: boolean
   quality: FxQuality
 }
 
@@ -25,6 +29,8 @@ export const DEFAULT_FX_SETTINGS: FxSettings = {
   shake: true,
   particles: true,
   ambience: true,
+  scenery: true,
+  cinematic: true,
   quality: 'auto',
 }
 
@@ -38,7 +44,7 @@ export function parseFxSettings(raw: string | null | undefined): FxSettings {
     const data: unknown = JSON.parse(raw)
     if (!data || typeof data !== 'object') return out
     const o = data as Record<string, unknown>
-    for (const k of ['haptics', 'shake', 'particles', 'ambience'] as const) {
+    for (const k of ['haptics', 'shake', 'particles', 'ambience', 'scenery', 'cinematic'] as const) {
       if (typeof o[k] === 'boolean') out[k] = o[k] as boolean
     }
     if (typeof o.quality === 'string' && QUALITIES.includes(o.quality as FxQuality)) {
@@ -60,9 +66,9 @@ export const useFxSettings = create<FxStore>((set, get) => ({
   ...load(),
   set: patch => {
     set(patch)
-    const { haptics, shake, particles, ambience, quality } = get()
+    const { haptics, shake, particles, ambience, scenery, cinematic, quality } = get()
     try {
-      localStorage.setItem(FX_STORAGE_KEY, JSON.stringify({ haptics, shake, particles, ambience, quality }))
+      localStorage.setItem(FX_STORAGE_KEY, JSON.stringify({ haptics, shake, particles, ambience, scenery, cinematic, quality }))
     } catch { /* cuota / modo privado */ }
   },
 }))
@@ -74,6 +80,10 @@ export interface ResolvedFx {
   /** Factor de cantidad de partículas: 0 = apagadas, 1 = completas. */
   particleScale: number
   ambience: boolean
+  /** Escenario vivo: solo en calidad alta y sin "reducir movimiento". */
+  scenery: boolean
+  /** Cámara cinematográfica: solo en calidad alta y sin "reducir movimiento". */
+  cinematic: boolean
   quality: ResolvedQuality
 }
 
@@ -90,12 +100,14 @@ export function resolveFx(
     shake: s.shake && motionOk && quality === 'alta',
     particleScale: s.particles && motionOk ? (quality === 'alta' ? 1 : 0.4) : 0,
     ambience: s.ambience,
+    scenery: s.scenery && motionOk && quality === 'alta',
+    cinematic: s.cinematic && motionOk && quality === 'alta',
     quality,
   }
 }
 
 /** Valores efectivos ahora mismo (lee el store, el dispositivo y el sistema). */
 export function currentFx(): ResolvedFx {
-  const { haptics, shake, particles, ambience, quality } = useFxSettings.getState()
-  return resolveFx({ haptics, shake, particles, ambience, quality }, detectTier(), prefersReducedMotion())
+  const { haptics, shake, particles, ambience, scenery, cinematic, quality } = useFxSettings.getState()
+  return resolveFx({ haptics, shake, particles, ambience, scenery, cinematic, quality }, detectTier(), prefersReducedMotion())
 }
