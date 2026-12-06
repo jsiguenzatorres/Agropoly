@@ -23,6 +23,11 @@ import { Celebrations } from '../components/ui/Celebrations'
 import { ClimateDieRoll } from '../components/ui/ClimateDieRoll'
 import { StoryIntro } from '../components/ui/StoryIntro'
 import { DiceRoll3D } from '../components/ui/DiceRoll3D'
+import { useScreenShake } from '../components/ui/useScreenShake'
+import { useFxSettings } from '../lib/fx-settings'
+import { startFpsProbe } from '../lib/fps-probe'
+import { setMeasuredLow } from '../lib/device-tier'
+import { track } from '../lib/analytics'
 
 const GameScene = lazy(() => import('../components/three/GameScene'))
 
@@ -118,6 +123,23 @@ export function Component() {
     }
   }, [dice?.d1, dice?.d2]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Sacudida de pantalla: solo mueve el contenedor del tablero
+  const boardRef = useRef<HTMLDivElement>(null)
+  useScreenShake(boardRef)
+
+  // Con calidad "Auto", mide los FPS una vez terminada la intro; si va lento, baja la calidad
+  const fxQuality = useFxSettings(s => s.quality)
+  const hasGame = !!game
+  useEffect(() => {
+    if (!hasGame || showIntro || fxQuality !== 'auto') return
+    return startFpsProbe({
+      onResult: (result, medianMs) => {
+        if (result === 'low') setMeasuredLow(true)
+        track('fx_fps_probe', { result, medianMs: medianMs === null ? null : Math.round(medianMs) })
+      },
+    })
+  }, [hasGame, showIntro, fxQuality])
+
   if (!game) return <LoadingBoard />
 
   return (
@@ -126,7 +148,7 @@ export function Component() {
         {showIntro && <StoryIntro players={game.players} onDone={() => setShowIntro(false)} />}
         {/* Canvas: full bleed on desktop, vertically constrained on mobile so the board
             sits between the scoreboard (top) and action panel (bottom) without gaps */}
-        <div className="absolute inset-x-0 top-12 bottom-44 sm:inset-0">
+        <div ref={boardRef} className="absolute inset-x-0 top-12 bottom-44 sm:inset-0">
           <Suspense fallback={<LoadingBoard />}>
             <GameScene />
           </Suspense>

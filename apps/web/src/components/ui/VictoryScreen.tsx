@@ -12,6 +12,8 @@ import { track } from '../../lib/analytics'
 import { buildShareCardModel } from '../../lib/share-card'
 import { shareResult, SHARE_MESSAGES } from '../../lib/share-result'
 import { playHaptic } from '../../lib/haptics'
+import { currentFx } from '../../lib/fx-settings'
+import { scaledCount } from '../../lib/fx-math'
 
 const TOKEN_EMOJI: Record<string, string> = {
   maiz: '🌽', cafe: '☕', vaca: '🐄', tractor: '🚜', milpa: '🌿', pez: '🐟',
@@ -33,7 +35,7 @@ const CONFETTI_KEYFRAMES = `
 `
 
 function Confetti() {
-  const pieces = useMemo(() => Array.from({ length: 60 }, (_, i) => ({
+  const pieces = useMemo(() => Array.from({ length: scaledCount(60, currentFx().particleScale) }, (_, i) => ({
     id: i,
     emoji: CONFETTI_EMOJIS[i % CONFETTI_EMOJIS.length],
     cx: `${Math.random() * 100 - 50}vw`,

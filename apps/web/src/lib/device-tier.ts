@@ -1,6 +1,6 @@
 // Nivel del dispositivo (gama) y preferencias de accesibilidad del sistema.
 // Se usa para decidir cuántos efectos activar sin pedirle nada al jugador.
-// Solo "pistas" del navegador (memoria, núcleos, ahorro de datos): no mide FPS.
+// Pistas del navegador (memoria, núcleos, ahorro de datos) + medición de FPS (fps-probe.ts).
 
 export type DeviceTier = 'low' | 'medium' | 'high'
 export type ResolvedQuality = 'alta' | 'baja'
@@ -40,8 +40,13 @@ export function readTierHints(nav?: NavigatorLike): TierHints {
 }
 
 let cachedTier: DeviceTier | null = null
+let measuredLow = false
+
+/** Resultado de la medición de FPS: si el equipo va lento, la gama baja para esta sesión. */
+export function setMeasuredLow(low: boolean): void { measuredLow = low }
 
 export function detectTier(): DeviceTier {
+  if (measuredLow) return 'low'
   if (!cachedTier) cachedTier = tierFromHints(readTierHints())
   return cachedTier
 }

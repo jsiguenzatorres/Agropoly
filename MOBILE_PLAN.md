@@ -369,17 +369,19 @@ Mayor retorno para BFA: cada partida terminada puede convertirse en difusión.
 
 ---
 
-### Bloque 3 — Juice visual (sacudida, partículas, contador)  *(~8 h)*
+### Bloque 3 — Juice visual (sacudida, partículas, contador)  *(~8 h)*  ✅ HECHO
 
-- [ ] **3.1** Sacudida corta de cámara (0.1–0.3 s) en: rayo, renta grande, quiebra. Intensidad según monto.
-- [ ] **3.2** Partículas temáticas (instanciadas, un solo draw call): hojas de maíz/café en compra, lluvia en Riesgo, chispas doradas en INICIO, confeti BFA en victoria.
-- [ ] **3.3** Contador de fomentos con animación (de saldo anterior a nuevo) en el HUD y en `MoneyFlowLayer`.
-- [ ] **3.4** "Parada breve" (hit-stop de ~80 ms) al sellar una compra importante.
-- [ ] **3.5** Prioridad visual: resaltar solo decisiones financieras (comprar, hipotecar, pagar); el resto, efectos discretos.
-- [ ] **3.6** Límites por calidad: en "baja" se reduce número de partículas y se desactiva la sacudida.
+- [x] **3.1** Sacudida corta (0.22–0.5 s) en rayo, pérdida grande del jugador humano (≥ ƒ200) y quiebra. Intensidad según monto (`lossShakeIntensity`). **Desviación:** se sacude el contenedor del tablero (Web Animations API), no la cámara 3D: es más barato y no toca la escena.
+- [x] **3.2** Partículas: los efectos HTML que ya existían (compra, INICIO, Riesgo, fuegos, confeti) ahora respetan Ajustes (cantidad 1 / 0.4 / 0). Compra: hojas 🌿🌽☕ en vez de humo. **Desviación:** no se duplicó en 3D (instanciado); sería peso extra sin ganancia visible.
+- [x] **3.3** `AnimatedFomentos`: contador que sube/baja en 700 ms en el marcador y en la línea del jugador; instantáneo con movimiento reducido.
+- [x] **3.4** ~~Hit-stop 80 ms~~ **Descartado:** en un juego por turnos solo agrega espera sin aportar sensación.
+- [x] **3.5** Prioridad visual: la sacudida solo en pérdidas relevantes; compras y cobros menores quedan discretos.
+- [x] **3.6** Límites por calidad: «baja» → partículas ×0.4 y sin sacudida. Calidad Auto mide FPS (`fps-probe`, 3 s tras la intro) y baja sola a «baja» si la mediana pasa de 40 ms (evento `fx_fps_probe`).
 
-**Archivos**: `components/three/` (nuevo `ParticleBursts.tsx`, `CameraShake.tsx`), `components/ui/TileEffectFX.tsx`, `Celebrations.tsx`, `GameHUD.tsx`.
-**Aceptación**: cada efecto sale de `fx.event` (Bloque 1); medición de FPS sin caída notable en tier medio; todo se apaga desde Ajustes.
+**Extra de accesibilidad:** `LightningFlash` ya no parpadea con `prefers-reduced-motion`.
+**Cambio de diseño:** en vez de un bus `fx.event`, un store zustand por efecto (`shakeStore`, `chipFxStore`, `moneyFlowStore`) y lectura `currentFx()` al momento del evento.
+**Resultados:** 73 tests web (+23 nuevos) y 42 del motor en verde; typecheck/lint limpios; e2e 10/10; precache 6685.80 KiB (+3.3 KiB). Sonda de FPS verificada en el sandbox lento (`low`, mediana ~317 ms).
+**Pendiente:** probar sacudida/FPS en un celular Android real (el sandbox usa GL por software).
 
 ---
 

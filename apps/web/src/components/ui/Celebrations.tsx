@@ -6,6 +6,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { BOARD_DATA } from '@agropoly/game-engine'
 import { useGameSource } from '../../store/useGameSource'
 import { sfx } from '../../lib/sfx'
+import { currentFx } from '../../lib/fx-settings'
+import { scaledCount } from '../../lib/fx-math'
 
 const KEYFRAMES = `
 @keyframes celebration-banner {
@@ -187,9 +189,10 @@ function Banner({ ev }: { ev: CelebrationEvent }) {
 function Fireworks({ color, emoji }: { color: string; emoji: string }) {
   const sparks = useMemo(() => {
     const arr = []
-    for (let burst = 0; burst < 3; burst++) {
-      for (let i = 0; i < 18; i++) {
-        const angle = (i / 18) * Math.PI * 2
+    const perBurst = scaledCount(18, currentFx().particleScale)
+    for (let burst = 0; burst < (perBurst > 0 ? 3 : 0); burst++) {
+      for (let i = 0; i < perBurst; i++) {
+        const angle = (i / perBurst) * Math.PI * 2
         const dist = 100 + Math.random() * 80
         arr.push({
           id: burst * 100 + i,

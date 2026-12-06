@@ -4,6 +4,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useGameSource } from '../../store/useGameSource'
 import { sfx } from '../../lib/sfx'
+import { currentFx } from '../../lib/fx-settings'
+import { scaledCount } from '../../lib/fx-math'
+
+const LEAVES = ['🌿', '🌽', '☕', '✨']
 
 const KEYFRAMES = `
 @keyframes stamp-drop {
@@ -58,10 +62,12 @@ export function PurchaseStamp({ mode }: Props) {
 }
 
 function StampFlash({ name }: { name: string }) {
-  const puffs = Array.from({ length: 8 }, (_, i) => ({
+  const count = scaledCount(8, currentFx().particleScale)
+  const puffs = Array.from({ length: count }, (_, i) => ({
     id: i,
-    x: `${Math.cos(i * Math.PI / 4) * 80}px`,
-    y: `${Math.sin(i * Math.PI / 4) * 80}px`,
+    x: `${Math.cos(i * 2 * Math.PI / count) * 80}px`,
+    y: `${Math.sin(i * 2 * Math.PI / count) * 80}px`,
+    emoji: LEAVES[i % LEAVES.length],
   }))
   return (
     <div style={{
@@ -105,7 +111,7 @@ function StampFlash({ name }: { name: string }) {
             ['--y' as string]: p.y,
           } as React.CSSProperties}
         >
-          💨
+          {p.emoji}
         </div>
       ))}
     </div>

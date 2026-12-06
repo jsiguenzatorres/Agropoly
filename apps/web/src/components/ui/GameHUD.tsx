@@ -14,6 +14,9 @@ import {
 import { TradeComposeModal } from './TradeModal'
 import { VoiceSettingsButton } from './VoiceSettingsButton'
 import { FxSettingsButton } from './FxSettingsButton'
+import { AnimatedFomentos } from './AnimatedFomentos'
+import { shakeScreen } from '../../store/shakeStore'
+import { lossShakeIntensity } from '../../lib/fx-math'
 import { track } from '../../lib/analytics'
 import { aiShouldBuy, aiBuildPicks, aiAuctionBid } from '../../lib/ai'
 import { isVoiceCommandSupported, startVoiceCommands, type VoiceCommandHandle } from '../../lib/voice-command'
@@ -178,6 +181,8 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
         // Chip animations for both players involved
         flashChip(l.id, 'loss')
         flashChip(winnerId, 'gain')
+        // Pérdida grande de la persona que juega: sacudida del tablero
+        if (humanPlayer && l.id === humanPlayer.id) shakeScreen(lossShakeIntensity(l.amt))
         // If the HUMAN is one of the parties, fire their personal mascot reaction (delayed slightly so
         // the money-flow arrow visually arrives first)
         const human = game.players.find(p => mode === 'multi' ? p.id === src.mySessionId : !p.isAI)
@@ -195,6 +200,7 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
       } else {
         emitMoneyFlow(l.id, 'bank', l.amt)
         flashChip(l.id, 'loss')
+        if (humanPlayer && l.id === humanPlayer.id) shakeScreen(lossShakeIntensity(l.amt))
       }
     })
     gains.forEach((g, i) => {
@@ -231,6 +237,7 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
       if (p.bankrupt && !lastBankruptRef.current.has(p.id)) {
         lastBankruptRef.current.add(p.id)
         track('bankruptcy', { name: p.name, tokenId: p.tokenId, isAI: p.isAI })
+        shakeScreen(0.8)
         setTimeout(() => showMascot(DIALOGUES.commentary_bankruptcy(p.name)), 1500)
       }
     })
@@ -427,7 +434,7 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
                 {p.difficulty === 'easy' ? 'EZ' : p.difficulty === 'hard' ? 'HARD' : 'EXP'}
               </span>
             )}
-            <span className="text-bfa-cream/70 whitespace-nowrap">ƒ{p.balance}</span>
+            <span className="text-bfa-cream/70 whitespace-nowrap">ƒ<AnimatedFomentos value={p.balance} /></span>
             {p.jailed && <span title="En Emergencia">🔒</span>}
           </div>
         )})}
@@ -518,7 +525,7 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
 
         {/* Turn indicator */}
         <p className="text-bfa-cream/60 text-xs font-mono tracking-wider">
-          {player.isAI ? '🤖' : '👤'} {player.name} · ƒ{player.balance}
+          {player.isAI ? '🤖' : '👤'} {player.name} · ƒ<AnimatedFomentos value={player.balance} />
         </p>
 
         {/* Animation indicator */}
