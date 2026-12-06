@@ -2,6 +2,8 @@
 // installed on this device, the function returns silently (we'd rather have silence
 // than English narration of Spanish text).
 
+import { beginDuck } from './audio-bus'
+
 let cachedVoice: SpeechSynthesisVoice | null = null
 let fallbackVoice: SpeechSynthesisVoice | null = null
 let probed = false
@@ -75,6 +77,12 @@ export function speak(text: string, opts?: { rate?: number; pitch?: number; volu
   utter.rate   = opts?.rate   ?? 1.0
   utter.pitch  = opts?.pitch  ?? 1.05
   utter.volume = opts?.volume ?? 0.85
+  // Mientras habla la voz, la música y el ambiente bajan (5.3). Se libera al terminar, fallar o,
+  // por si el navegador no avisa, al pasar el tiempo estimado de la frase.
+  const release = beginDuck()
+  utter.onend = release
+  utter.onerror = release
+  setTimeout(release, Math.max(3000, text.length * 90) + 1500)
   window.speechSynthesis.speak(utter)
 }
 

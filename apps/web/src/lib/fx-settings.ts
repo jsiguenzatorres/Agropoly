@@ -20,7 +20,14 @@ export interface FxSettings {
   /** Zoom corto de cámara al comprar o caer en Riesgo. */
   cinematic: boolean
   quality: FxQuality
+  /** Volúmenes (0..1): general (también efectos de sonido), música y ambiente por región. */
+  volMaster: number
+  volMusic: number
+  volAmbience: number
 }
+
+/** Interruptores y calidad: lo que necesita `resolveFx` (los volúmenes no dependen del dispositivo). */
+export type FxToggles = Pick<FxSettings, 'haptics' | 'shake' | 'particles' | 'ambience' | 'scenery' | 'cinematic' | 'quality'>
 
 export const FX_STORAGE_KEY = 'agropoly:fx-settings'
 
@@ -32,6 +39,9 @@ export const DEFAULT_FX_SETTINGS: FxSettings = {
   scenery: true,
   cinematic: true,
   quality: 'auto',
+  volMaster: 1,
+  volMusic: 1,
+  volAmbience: 0.7,
 }
 
 const QUALITIES: readonly FxQuality[] = ['auto', 'alta', 'baja']
@@ -46,6 +56,10 @@ export function parseFxSettings(raw: string | null | undefined): FxSettings {
     const o = data as Record<string, unknown>
     for (const k of ['haptics', 'shake', 'particles', 'ambience', 'scenery', 'cinematic'] as const) {
       if (typeof o[k] === 'boolean') out[k] = o[k] as boolean
+    }
+    for (const k of ['volMaster', 'volMusic', 'volAmbience'] as const) {
+      const v = o[k]
+      if (typeof v === 'number' && Number.isFinite(v)) out[k] = Math.min(1, Math.max(0, v))
     }
     if (typeof o.quality === 'string' && QUALITIES.includes(o.quality as FxQuality)) {
       out.quality = o.quality as FxQuality
@@ -66,9 +80,13 @@ export const useFxSettings = create<FxStore>((set, get) => ({
   ...load(),
   set: patch => {
     set(patch)
-    const { haptics, shake, particles, ambience, scenery, cinematic, quality } = get()
+    const {
+      haptics, shake, particles, ambience, scenery, cinematic, quality, volMaster, volMusic, volAmbience,
+    } = get()
     try {
-      localStorage.setItem(FX_STORAGE_KEY, JSON.stringify({ haptics, shake, particles, ambience, scenery, cinematic, quality }))
+      localStorage.setItem(FX_STORAGE_KEY, JSON.stringify({
+        haptics, shake, particles, ambience, scenery, cinematic, quality, volMaster, volMusic, volAmbience,
+      }))
     } catch { /* cuota / modo privado */ }
   },
 }))
@@ -89,7 +107,7 @@ export interface ResolvedFx {
 
 /** Combina lo que eligió el jugador con la gama del dispositivo y la accesibilidad. */
 export function resolveFx(
-  s: FxSettings,
+  s: FxToggles,
   tier: DeviceTier,
   reducedMotion: boolean,
 ): ResolvedFx {

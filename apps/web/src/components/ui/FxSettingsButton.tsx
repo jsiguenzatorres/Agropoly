@@ -41,6 +41,27 @@ function ToggleRow({ title, hint, on, disabled, onToggle }: {
   )
 }
 
+function VolumeRow({ title, value, disabled, onChange }: {
+  title: string; value: number; disabled?: boolean; onChange: (v: number) => void
+}) {
+  return (
+    <label className={`block ${disabled ? 'opacity-40' : ''}`}>
+      <span className="flex justify-between font-semibold">
+        <span>{title}</span>
+        <span className="font-mono text-[11px] text-bfa-cream/70">{Math.round(value * 100)}%</span>
+      </span>
+      <input
+        type="range" min={0} max={100} step={5}
+        value={Math.round(value * 100)}
+        disabled={disabled}
+        aria-label={title}
+        onChange={e => onChange(Number(e.target.value) / 100)}
+        className="mt-1 w-full accent-[#F5C518]"
+      />
+    </label>
+  )
+}
+
 export function FxSettingsButton() {
   const [open, setOpen] = useState(false)
   const haptics = useFxSettings(s => s.haptics)
@@ -50,6 +71,9 @@ export function FxSettingsButton() {
   const scenery = useFxSettings(s => s.scenery)
   const cinematic = useFxSettings(s => s.cinematic)
   const quality = useFxSettings(s => s.quality)
+  const volMaster = useFxSettings(s => s.volMaster)
+  const volMusic = useFxSettings(s => s.volMusic)
+  const volAmbience = useFxSettings(s => s.volAmbience)
   const set = useFxSettings(s => s.set)
 
   useEffect(() => {
@@ -97,7 +121,7 @@ export function FxSettingsButton() {
           <div
             role="dialog"
             aria-label="Ajustes de efectos"
-            className="absolute right-0 sm:right-auto sm:left-0 top-full mt-2 z-50 glass-card !bg-black/90 p-3 w-64 text-xs text-bfa-cream space-y-3"
+            className="absolute right-0 sm:right-auto sm:left-0 top-full mt-2 z-50 glass-card !bg-black/90 p-3 w-64 max-h-[75vh] overflow-y-auto text-xs text-bfa-cream space-y-3"
           >
             <ToggleRow
               title="Vibración"
@@ -134,6 +158,19 @@ export function FxSettingsButton() {
               disabled={reduced}
               onToggle={() => change('cinematic', !cinematic)}
             />
+
+            <div className="space-y-2 border-t border-white/10 pt-3">
+              <VolumeRow title="Volumen general" value={volMaster} onChange={v => set({ volMaster: v })} />
+              <VolumeRow title="Música" value={volMusic} onChange={v => set({ volMusic: v })} />
+              <ToggleRow
+                title="Ambiente por región"
+                hint="Viento, grillos, pájaros u oleaje según dónde esté la ficha"
+                on={ambience}
+                onToggle={() => change('ambience', !ambience)}
+              />
+              <VolumeRow title="Volumen del ambiente" value={volAmbience} disabled={!ambience} onChange={v => set({ volAmbience: v })} />
+              <p className="text-[10px] text-bfa-cream/60">La música y el ambiente suenan con el botón 🎵 del juego.</p>
+            </div>
 
             <div>
               <p className="font-semibold">Calidad de efectos</p>

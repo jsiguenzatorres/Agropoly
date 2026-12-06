@@ -9,7 +9,7 @@ import { postSoloSession } from '../../lib/sessions-api'
 import {
   canBuild, canMortgage, canUnmortgage, canSellBuilding,
   mortgageValue, unmortgageCost, sellBuildingValue,
-  HOTEL_LEVEL, AUCTION_MIN_BID, CLIMATE_INFO,
+  HOTEL_LEVEL, AUCTION_MIN_BID, CLIMATE_INFO, getNetWorth,
 } from '@agropoly/game-engine'
 import { TradeComposeModal } from './TradeModal'
 import { VoiceSettingsButton } from './VoiceSettingsButton'
@@ -25,6 +25,8 @@ import { logEvent } from '../../store/eventLogStore'
 import { emitMoneyFlow } from '../../store/moneyFlowStore'
 import { useChipFxStore } from '../../store/chipFxStore'
 import { startMusic, stopMusic, setTrack, isMusicEnabled } from '../../lib/music'
+import { startAmbience, stopAmbience, setAmbienceTile } from '../../lib/ambience'
+import { chooseTrack, nextTension } from '../../lib/audio-mix'
 
 const GROUP_NAMES: Record<number, string> = {
   0: 'Occidente I', 1: 'Occidente II', 2: 'Centro Norte',
@@ -129,17 +131,40 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
   const humanPlayer = game?.players.find(p => mode === 'multi' ? p.id === src.mySessionId : !p.isAI)
 
   // Music: lifecycle + adaptive track selection
+  // Tensión: sube si ALGUIEN tiene saldo bajo o está cerca de la meta de patrimonio (con histéresis)
+  const tenseRef = useRef(false)
+  const tensionEntries = (game?.players ?? [])
+    .filter(p => !p.bankrupt)
+    .map(p => ({ balance: p.balance, netWorth: getNetWorth(p, game!.board) }))
+  const tensionKey = tensionEntries.map(e => `${e.balance}:${e.netWorth}`).join('|')
+  // Región sonora: la casilla de la ficha activa
+  const ambienceTile = game ? game.players[game.currentPlayerIndex]?.position ?? 0 : 0
+
   useEffect(() => {
-    if (musicOn) startMusic().then(() => setTrack('playing'))
-    else stopMusic()
-  }, [musicOn])
+    if (musicOn) {
+      startMusic().then(() => {
+        setTrack('playing')
+        startAmbience()
+        setAmbienceTile(ambienceTile)
+      })
+    } else {
+      stopAmbience()
+      stopMusic()
+    }
+    return () => { stopAmbience() }
+  }, [musicOn]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!isMusicEnabled()) return
-    if (pending === 'game_over') setTrack('victory')
-    else if (humanPlayer?.bankrupt) setTrack('bankrupt')
-    else if (humanPlayer && humanPlayer.balance < 300) setTrack('tension')
-    else setTrack('playing')
-  }, [pending, humanPlayer?.balance, humanPlayer?.bankrupt]) // eslint-disable-line react-hooks/exhaustive-deps
+    tenseRef.current = nextTension(tenseRef.current, tensionEntries)
+    setTrack(chooseTrack({
+      gameOver: pending === 'game_over',
+      humanBankrupt: !!humanPlayer?.bankrupt,
+      tense: tenseRef.current,
+    }))
+  }, [pending, tensionKey, humanPlayer?.bankrupt]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (isMusicEnabled()) setAmbienceTile(ambienceTile)
+  }, [ambienceTile])
 
   const prevBalance = useRef<number | null>(null)
   const prevBalances = useRef<Record<string, number>>({})

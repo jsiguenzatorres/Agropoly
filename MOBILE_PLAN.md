@@ -400,14 +400,16 @@ Mayor retorno para BFA: cada partida terminada puede convertirse en difusión.
 
 ---
 
-### Bloque 5 — Audio ambiente y tensión  *(~8 h)*
+### Bloque 5 — Audio ambiente y tensión  *(~8 h)*  ✅ HECHO
 
-- [ ] **5.1** Ambiente generativo por región (Tone.js, sin archivos): grillos/viento en Ahuachapán, oleaje en La Unión, pájaros en zonas de café. Se mezcla según la posición de la ficha activa.
-- [ ] **5.2** Disparar el track `tension` ya existente cuando alguien tenga saldo bajo o esté cerca de ƒ5,000 de patrimonio; volver a `playing` al resolverse.
-- [ ] **5.3** Mezcla y límites: volumen maestro, ambiente y música independientes en Ajustes; ducking cuando habla una mascota.
-- [ ] **5.4** Suspender el audio si la pestaña está en segundo plano (ahorra batería).
+- [x] **5.1** Ambiente generativo (Tone.js, cero archivos) con 4 capas: viento, grillos, pájaros y oleaje. La capa depende de la casilla de la ficha activa: Ahuachapán/Atiquizaya → grillos, zonas de café (Chalchuapa, Santa Tecla, Opico, Jucuapa, Berlín) → pájaros, costa y golfo (Sonsonate, Usulután, La Unión) → oleaje, el resto → viento. Crossfade de 2 s. **Desviación:** la asignación está fija en `audio-mix.ts` (el motor no tiene regiones); pendiente validar con BFA, igual que la del Bloque 4. Las capas en silencio se detienen para ahorrar batería.
+- [x] **5.2** Tensión: sube si **cualquier** jugador tiene saldo < ƒ300 o patrimonio ≥ 85 % de la meta (ƒ4,250); vuelve a `playing` con histéresis (saldo ≥ ƒ400 y patrimonio < ƒ4,000) para que no parpadee. Antes solo miraba al jugador humano con saldo < ƒ300. No toca las reglas de victoria: solo usa `WEALTH_VICTORY`.
+- [x] **5.3** Mezcla: volumen general (también alcanza los efectos de sonido), música y ambiente por separado en ✨, con interruptor de ambiente. Atenuación automática (música −8 dB, ambiente −10 dB) mientras habla la voz (`speak()`), con liberación segura si el navegador no avisa el fin.
+- [x] **5.4** Con la pestaña en segundo plano se suspende el contexto de audio (música y ambiente) y se reanuda al volver.
 
-**Aceptación**: el ambiente cambia al cruzar regiones; el crossfade es suave (2 s, según el contexto); funciona sin red; el peso agregado es ≈ 0 (síntesis).
+**Notas:** el ambiente y la música suenan con el botón 🎵 existente (hace falta ese gesto del jugador para iniciar el audio). Los efectos de sonido (`sfx`) usan su propio contexto y no se suspenden en segundo plano: son sonidos cortos.
+**Resultados:** 121 tests web (+24 nuevos) y 42 del motor en verde; typecheck/lint limpios; e2e 10/10; precache 6712.10 KiB (+17 KiB sobre el Bloque 4). Peso agregado de audio ≈ 0 (síntesis). En navegador: capas por región con crossfade (oleaje 0.385 en La Unión, grillos 0.07 en Ahuachapán, pájaros 0.315 en Berlín), atenuación ×0.3, tensión con rival en ƒ250 y en ƒ4,400 y regreso a normal, audio suspendido con la pestaña oculta y capas detenidas al apagar.
+**Pendiente:** escuchar el balance real en un celular Android (niveles de cada capa, sobre todo grillos y oleaje contra la música); el sandbox no tiene salida de audio.
 
 ---
 

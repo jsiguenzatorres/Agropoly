@@ -1,6 +1,7 @@
 // Web Audio API sound synthesis — zero files, zero deps
 import { currentVariation, runWithVariation, wrapSfx } from './sfx-wrap'
 import { playHaptic } from './haptics'
+import { sfxMasterGain } from './audio-bus'
 
 let _ctx: AudioContext | null = null
 
@@ -24,7 +25,7 @@ function tone(
   osc.type = type
   osc.frequency.value = freq * v.pitch
   const t = ac.currentTime + startDelay
-  g.gain.setValueAtTime(vol * v.volume, t)
+  g.gain.setValueAtTime(vol * v.volume * sfxMasterGain(), t)
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
   osc.start(t); osc.stop(t + dur + 0.01)
 }
@@ -40,7 +41,7 @@ function noise(dur: number, vol = 0.3) {
   const src = ac.createBufferSource()
   const g   = ac.createGain()
   src.buffer = buf; src.connect(g); g.connect(ac.destination)
-  g.gain.value = vol * currentVariation().volume; src.start()
+  g.gain.value = vol * currentVariation().volume * sfxMasterGain(); src.start()
 }
 
 const rawSfx = {
@@ -77,7 +78,7 @@ const rawSfx = {
     const v = currentVariation()
     osc.frequency.setValueAtTime(180 * v.pitch, ac.currentTime)
     osc.frequency.exponentialRampToValueAtTime(1200 * v.pitch, ac.currentTime + 0.22)
-    g.gain.setValueAtTime(0.28 * v.volume, ac.currentTime)
+    g.gain.setValueAtTime(0.28 * v.volume * sfxMasterGain(), ac.currentTime)
     g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.28)
     osc.start(); osc.stop(ac.currentTime + 0.3)
   },
