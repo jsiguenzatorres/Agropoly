@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useChatStore } from '../../store/chatStore'
 import { useMultiplayerStore } from '../../store/multiplayerStore'
-
-const QUICK_REACTS = ['👍', '🔥', '😅', '😱', '💰', '🌽', '🎯', '👏']
+import { ReactionBar } from './ReactionBar'
 
 export function ChatPanel() {
   const messages    = useChatStore(s => s.messages)
@@ -13,7 +12,8 @@ export function ChatPanel() {
   const setOpen     = useChatStore(s => s.setOpen)
 
   const sendChat    = useMultiplayerStore(s => s.sendChat)
-  const sendReact   = useMultiplayerStore(s => s.sendReact)
+  const chatMode    = useMultiplayerStore(s => s.chatMode)
+  const textChat    = chatMode === 'free'   // en modo "reactions" no hay texto libre
   const mySessionId = useMultiplayerStore(s => s.mySessionId)
 
   const [draft, setDraft] = useState('')
@@ -67,7 +67,10 @@ export function ChatPanel() {
       </div>
       <style>{`@keyframes fade-up { 0% { opacity: 0; transform: translateY(20px); } 12%, 75% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(-16px); } }`}</style>
 
+      <ReactionBar />
+
       {/* Toggle button — top right, below dice if any */}
+      {textChat && (
       <button
         onClick={() => setOpen(!open)}
         className="absolute top-2 right-2 sm:top-4 sm:right-32 z-30 glass-card px-2 py-1 text-[10px] sm:text-xs font-mono"
@@ -75,9 +78,10 @@ export function ChatPanel() {
       >
         💬 {open ? 'cerrar' : (unread > 0 ? `${unread} nuevo${unread !== 1 ? 's' : ''}` : 'chat')}
       </button>
+      )}
 
       {/* Sidebar */}
-      {open && (
+      {textChat && open && (
         <div
           style={{
             position: 'fixed', zIndex: 35,
@@ -117,19 +121,6 @@ export function ChatPanel() {
                 </div>
               )
             })}
-          </div>
-
-          {/* Reactions row */}
-          <div className="flex gap-1 px-2 py-1 border-t border-white/10 overflow-x-auto scrollbar-hide">
-            {QUICK_REACTS.map(e => (
-              <button
-                key={e}
-                onClick={() => sendReact(e)}
-                className="text-lg px-1.5 py-0.5 rounded hover:bg-white/10 shrink-0"
-              >
-                {e}
-              </button>
-            ))}
           </div>
 
           {/* Input */}

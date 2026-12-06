@@ -8,8 +8,11 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['widget-bfa.png', 'logo-bfa.png'],
+      includeAssets: ['widget-bfa.png', 'logo-bfa.png', 'apple-touch-icon.png', 'favicon.svg'],
       manifest: {
+        id:               '/',
+        scope:            '/',
+        categories:       ['games', 'education', 'finance'],
         name:             'AGROPOLY BFA',
         short_name:       'AGROPOLY',
         description:      'El juego de mesa del Banco de Fomento Agropecuario de El Salvador',
@@ -20,16 +23,49 @@ export default defineConfig({
         start_url:        '/',
         lang:             'es-SV',
         icons: [
-          { src: '/widget-bfa.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-          { src: '/widget-bfa.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+          { src: '/pwa-192.png',          sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: '/pwa-512.png',          sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: '/pwa-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {
         // Precache app shell + Three.js (large bundle worth caching)
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2,hdr}'],
+        // The /game chunk is ~2.2 MB (default limit is 2 MiB): without this the
+        // build fails and the game would not be playable offline.
+        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         // Don't try to cache the WebSocket / Colyseus endpoints
-        navigateFallbackDenylist: [/^\/colyseus/, /^\/api/],
+        navigateFallbackDenylist: [/^\/colyseus/, /^\/api/, /^\/voices\//],
         runtimeCaching: [
+          // Voces grabadas de las mascotas (opcionales, ≤400 KB): se guardan al jugar y quedan offline.
+          {
+            urlPattern: ({ url }) => url.pathname === '/voices/manifest.json',
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'agropoly-voices-manifest', cacheableResponse: { statuses: [200] } },
+          },
+          {
+            urlPattern: ({ url, request }) =>
+              request.method === 'GET' && url.pathname.startsWith('/voices/') && !url.pathname.endsWith('manifest.json'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'agropoly-voices',
+              rangeRequests: true,
+              cacheableResponse: { statuses: [0, 200] },
+              expiration: { maxEntries: 40, maxAgeSeconds: 60 * 60 * 24 * 90 },
+            },
+          },
+          // Historias del Campo: show the last downloaded version when offline.
+          {
+            urlPattern: ({ url, request }) =>
+              request.method === 'GET' && /\/api\/historias(\/|$)/.test(url.pathname) && !url.pathname.includes('/admin'),
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'agropoly-historias',
+              networkTimeoutSeconds: 4,
+              cacheableResponse: { statuses: [200] },
+              expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 30 },
+            },
+          },
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/,
             handler: 'StaleWhileRevalidate',

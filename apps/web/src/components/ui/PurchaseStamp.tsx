@@ -4,6 +4,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useGameSource } from '../../store/useGameSource'
 import { sfx } from '../../lib/sfx'
+import { currentFx } from '../../lib/fx-settings'
+import { scaledCount } from '../../lib/fx-math'
+import { getBoardPosition } from '../../lib/board-positions'
+import { requestCameraShot } from '../../store/cameraFxStore'
+
+const LEAVES = ['🌿', '🌽', '☕', '✨']
 
 const KEYFRAMES = `
 @keyframes stamp-drop {
@@ -38,7 +44,9 @@ export function PurchaseStamp({ mode }: Props) {
       if (!prev && cur) {
         const id = sp.id + Date.now()
         setStamps(s => [...s, { id, tileName: sp.name }])
-        try { sfx.buy() } catch {}
+        try { sfx.buy() } catch { /* audio opcional */ }
+        const bp = getBoardPosition(sp.id)
+        requestCameraShot('buy', [bp[0], bp[2]], currentFx().cinematic)
         setTimeout(() => setStamps(s => s.filter(st => st.id !== id)), 1800)
       }
       lastOwners.current[sp.id] = cur
@@ -58,10 +66,12 @@ export function PurchaseStamp({ mode }: Props) {
 }
 
 function StampFlash({ name }: { name: string }) {
-  const puffs = Array.from({ length: 8 }, (_, i) => ({
+  const count = scaledCount(8, currentFx().particleScale)
+  const puffs = Array.from({ length: count }, (_, i) => ({
     id: i,
-    x: `${Math.cos(i * Math.PI / 4) * 80}px`,
-    y: `${Math.sin(i * Math.PI / 4) * 80}px`,
+    x: `${Math.cos(i * 2 * Math.PI / count) * 80}px`,
+    y: `${Math.sin(i * 2 * Math.PI / count) * 80}px`,
+    emoji: LEAVES[i % LEAVES.length],
   }))
   return (
     <div style={{
@@ -105,7 +115,7 @@ function StampFlash({ name }: { name: string }) {
             ['--y' as string]: p.y,
           } as React.CSSProperties}
         >
-          💨
+          {p.emoji}
         </div>
       ))}
     </div>

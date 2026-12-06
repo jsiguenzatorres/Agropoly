@@ -15,6 +15,7 @@ export class PlayerState extends Schema {
   @type(['number']) properties    = new ArraySchema<number>()
   @type('boolean')  isHost        = false  // first to join is host (can start game)
   @type('boolean')  isReady       = false
+  @type('boolean')  connected     = true   // false mientras está desconectado (el piloto juega por él)
 }
 
 export class BoardSpaceState extends Schema {
@@ -73,6 +74,12 @@ export class GameStateSchema extends Schema {
   @type('boolean')         educationalMode    = false
   @type('string')          winnerId           = ''
   @type('string')          hostId             = ''           // sessionId of host
+  @type('string')          roomCode           = ''           // código corto para compartir (ej. K7P2)
+  @type('number')          turnSeconds        = 0            // 0 = sin temporizador
+  @type('number')          turnDeadline       = 0            // ms epoch del límite de la etapa actual (0 = sin límite)
+  @type('string')          chatMode           = 'free'       // free | reactions
+  @type(['string'])        rematchVotes       = new ArraySchema<string>()
+  @type('number')          gameNumber         = 1            // sube con cada revancha
 
   @type(DiceState)         lastDice           = new DiceState()
   @type(CardState)         pendingCard        = new CardState()

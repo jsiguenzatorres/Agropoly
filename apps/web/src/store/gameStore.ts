@@ -460,8 +460,10 @@ export const useGameStore = create<GameStore>()(
       set(s => {
         if (!s.game) return
         const isCosecha = s.pending === 'cosecha'
-        const deck = isCosecha ? s.game.cosechaDeck : s.game.riesgoDeck
-        if (!deck.length) return
+        let deck = isCosecha ? s.game.cosechaDeck : s.game.riesgoDeck
+        // Mazo agotado: volver a barajarlo. Antes se hacía `return` y la partida
+        // quedaba congelada para siempre en 'cosecha'/'riesgo'.
+        if (!deck.length) deck = shuffle([...(isCosecha ? COSECHA_DECK : RIESGO_DECK)])
         const [card, ...rest] = deck
         if (isCosecha) s.game.cosechaDeck = rest
         else s.game.riesgoDeck = rest
@@ -590,7 +592,8 @@ export const useGameStore = create<GameStore>()(
           player.jailTurns++
           if (player.jailTurns >= MAX_JAIL_TURNS) {
             player.balance -= JAIL_FINE
-            if (player.balance < 0) { player.bankrupt = true; player.balance = 0 }
+            // Quiebra por multa de cárcel: liberar propiedades al banco, igual que en impuestos y cartas
+            if (player.balance < 0) liquidatePlayer(player, s.game.board, null)
             player.jailed = false
             player.jailTurns = 0
           }

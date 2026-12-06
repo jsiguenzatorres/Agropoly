@@ -274,6 +274,8 @@ Validar que la versión web esté estable. Bloquean el inicio del plan móvil:
 
 ### 4.2 Compartir resultado de partida
 
+> La tarjeta compartible web se construye en la **Fase 5, Bloque 2**; aquí solo se conecta con `@capacitor/share`.
+
 - [ ] **4.2.1** Al ganar, botón "Compartí tu victoria" usando `@capacitor/share`
 - [ ] **4.2.2** Genera imagen del resultado (canvas API) con logo BFA + stats
 - [ ] **4.2.3** Comparte por WhatsApp, Telegram, social
@@ -295,6 +297,211 @@ Validar que la versión web esté estable. Bloquean el inicio del plan móvil:
 - [ ] **4.5.1** Mejorar service worker para cachear más assets críticos
 - [ ] **4.5.2** Mostrar UI clara cuando no hay conexión (en lugar de error genérico)
 - [ ] **4.5.3** Cola de actions para sincronizar al volver online (analytics)
+
+---
+
+## Fase 5 — Experiencia de juego (dinámica, efectos, sonido, escenografía, viralidad)
+
+**Objetivo**: que AGROPOLY sea más dinámico, ameno y compartible **sin tocar reglas, precios, rentas, tablero ni identidad BFA**.
+
+**Duración**: por bloques independientes (1 bloque = 1 rama = 1 PR). Se puede detener o reordenar después de cualquier bloque.
+
+**Origen**: propuesta de mejoras del 2026-12-05 (aprobada por Juan). Referencias: juice/game feel, tarjeta de resultado tipo Wordle, demos de turnos de Colyseus.
+
+### 5.0 Reglas de oro (aplican a TODOS los bloques)
+
+- [ ] **R1** No se modifica `packages/game-engine` ni las reglas. Si un bloque lo necesita, se separa y pasa por aprobación BFA (ver Bloque 9).
+- [ ] **R2** Regla de los 3 feedbacks (`AGROPOLY_CONTEXT.md` §10): cada evento nuevo = visual + audio + voz (la voz nunca bloquea la UI).
+- [ ] **R3** Todo efecto se puede apagar (Ajustes) y respeta `prefers-reduced-motion`. Sin efectos "por defecto agresivos".
+- [ ] **R4** Paleta, tipografías, mascotas y moneda (ƒ) del manual BFA. Tono institucional, apto 9–19 años.
+- [ ] **R5** Sin mecánicas de azar con recompensa (tragamonedas, cajas sorpresa, "casi ganas") ni castigo por faltar un día. Las recompensas son por aprender.
+- [ ] **R6** Offline primero: nada nuevo depende de CDN ni de red para funcionar. Los assets nuevos van al precache.
+- [ ] **R7** Presupuesto de peso: **+1.5 MB máximo en total** sobre el precache actual (~6.6 MB). Cada bloque reporta su aporte.
+- [ ] **R8** Rendimiento: en dispositivos de gama baja (tier "low") los efectos se reducen automáticamente. No bajar de ~30 fps en el tablero.
+- [ ] **R9** Selector específico de Zustand, materiales/geometrías 3D en `useMemo`, sin `any` (convenciones APEX).
+
+### 5.1 Definición de "terminado" por bloque
+
+- [ ] `pnpm build` + `pnpm typecheck` + `pnpm lint` + `pnpm test` en verde (incluye `gameStore.sim.test.ts`: las 30 partidas simuladas no cambian).
+- [ ] Tests nuevos para la lógica pura del bloque (vitest).
+- [ ] Prueba con Playwright (smoke + escenario del bloque) y prueba offline (red cortada).
+- [ ] Peso medido (R7) y nota de rendimiento (R8) en la descripción del PR.
+- [ ] Evento de analytics nuevo cuando aplique (`lib/analytics.ts`), sin datos personales.
+- [ ] Revisión visual en celular real (Android) antes de fusionar.
+
+---
+
+### Bloque 1 — Cimientos + vibración + variación de sonidos  *(~6 h)*  ✅ HECHO (2026-12-05, rama `feat/fase5-bloque1`)
+
+Base que usan todos los demás y las dos mejoras de mayor impacto por menor costo.
+
+- [x] **1.1** `lib/fx-settings.ts` (Zustand + localStorage): `haptics`, `shake`, `particles`, `ambience`, `quality`. `resolveFx()` combina ajustes + gama + "reducir movimiento" (apaga sacudida y partículas).
+- [x] **1.2** `lib/device-tier.ts`: gama baja/media/alta a partir de memoria, núcleos y ahorro de datos. **No mide FPS** (se mide en el Bloque 3, cuando haya efectos que ajustar).
+- [x] **1.3** `lib/haptics.ts`: `navigator.vibrate` con patrón por evento (sin soporte en iOS: no hace nada). Va acoplado a los sonidos de `sfx`, así cubre todos los puntos del juego sin tocar cada pantalla.
+- [x] **1.4** ~~`lib/fx.ts` (punto único `fx.event`)~~ **Pasa al Bloque 3**: hoy no habría quién lo use (los efectos visuales aún no existen) y quedaría código muerto. Se crea cuando llegue el primer efecto visual.
+- [x] **1.5** Variación en `lib/sfx.ts` (`lib/sfx-wrap.ts`): ±4 % de tono y ±8 % de volumen **por reproducción**, no por nota, para que acordes y arpegios no se desafinen.
+- [x] **1.6** Botón ✨ en el HUD (`FxSettingsButton`): vibración y calidad (Auto/Alta/Baja). Cada bloque siguiente agrega su fila.
+
+**Resultado**: 25 pruebas nuevas (`lib/fx.test.ts`), +6 KiB al precache, sin cambios en las reglas ni en las 30 partidas simuladas. Probado en Chrome (celular y escritorio): vibra al lanzar dados, se apaga desde el panel, el ajuste persiste tras recargar.
+**Nota**: sonidos sin vibración a propósito: pasos (`step`), clic y voces de mascotas.
+
+---
+
+### Bloque 2 — Tarjeta de resultado compartible  *(~8 h)*  ✅ HECHO (2026-12-05, rama `feat/fase5-bloque2`)
+
+Mayor retorno para BFA: cada partida terminada puede convertirse en difusión.
+
+- [x] **2.1** `lib/share-card-render.ts`: imagen 1200×628 dibujada con Canvas en el navegador (sin servidor): titular, patrimonio, hasta 4 jugadores con barra relativa y propiedades, lo aprendido, logo BFA, paleta oficial. El título usa la Playfair Display local (no depende de Google Fonts); DM Sans y Space Mono usan la caché de Google Fonts y, si no están, el tipo del sistema.
+- [x] **2.2** Texto alterno en emojis (`🥇 Ana · ƒ5,200 …`) con enlace; es autodescriptivo, así que también sirve como descripción de la imagen.
+- [x] **2.3** Botón "📤 Compartir resultado" en `VictoryScreen.tsx`: Web Share API con archivo → solo texto → descarga de la imagen + texto copiado. Mensajes con `aria-live`.
+- [x] **2.4** Accesibilidad: el texto compartido describe el resultado completo (ganador, lugares y montos).
+- [x] **2.5** Analytics: `share_card_generated` y `share_card_shared` (método), sin nombres ni identificadores.
+- [x] **2.6** Para Fase 4.2: en la app nativa se reutiliza `buildShareCardModel` + `renderShareCard` y solo cambia el envío (`@capacitor/share`).
+
+**Decisiones**:
+- **JPEG 92 % en lugar de PNG**: ~106 KB contra ~730 KB con el mismo aspecto; mejor para datos móviles. WhatsApp recomprime igual.
+- Quien comparte aparece marcado "(yo)"; si perdió, el titular dice quién ganó y en qué lugar terminó. El ganador siempre va primero.
+- La tarjeta muestra los apodos que ya se ven en la pantalla de victoria; el jugador la comparte voluntariamente.
+
+**Resultado**: 23 pruebas nuevas (`lib/share-card.test.ts`), +8.6 KiB al precache (el dibujo va en un módulo que se carga solo al compartir y también queda en el precache). Probado en Chrome (Pixel 5 y escritorio): comparte la imagen con la hoja nativa simulada, funciona con la red cortada una vez cargado el módulo, y en escritorio sin Web Share descarga la imagen y copia el texto.
+**No probado**: compartir real a WhatsApp desde un teléfono Android (se simuló la hoja de compartir).
+**Pendiente BFA**: aprobar el texto institucional de la tarjeta y la URL pública que mostrará (hoy usa el dominio donde se juega; depende del Pre-requisito 0.1).
+
+---
+
+### Bloque 3 — Juice visual (sacudida, partículas, contador)  *(~8 h)*  ✅ HECHO
+
+- [x] **3.1** Sacudida corta (0.22–0.5 s) en rayo, pérdida grande del jugador humano (≥ ƒ200) y quiebra. Intensidad según monto (`lossShakeIntensity`). **Desviación:** se sacude el contenedor del tablero (Web Animations API), no la cámara 3D: es más barato y no toca la escena.
+- [x] **3.2** Partículas: los efectos HTML que ya existían (compra, INICIO, Riesgo, fuegos, confeti) ahora respetan Ajustes (cantidad 1 / 0.4 / 0). Compra: hojas 🌿🌽☕ en vez de humo. **Desviación:** no se duplicó en 3D (instanciado); sería peso extra sin ganancia visible.
+- [x] **3.3** `AnimatedFomentos`: contador que sube/baja en 700 ms en el marcador y en la línea del jugador; instantáneo con movimiento reducido.
+- [x] **3.4** ~~Hit-stop 80 ms~~ **Descartado:** en un juego por turnos solo agrega espera sin aportar sensación.
+- [x] **3.5** Prioridad visual: la sacudida solo en pérdidas relevantes; compras y cobros menores quedan discretos.
+- [x] **3.6** Límites por calidad: «baja» → partículas ×0.4 y sin sacudida. Calidad Auto mide FPS (`fps-probe`, 3 s tras la intro) y baja sola a «baja» si la mediana pasa de 40 ms (evento `fx_fps_probe`).
+
+**Extra de accesibilidad:** `LightningFlash` ya no parpadea con `prefers-reduced-motion`.
+**Cambio de diseño:** en vez de un bus `fx.event`, un store zustand por efecto (`shakeStore`, `chipFxStore`, `moneyFlowStore`) y lectura `currentFx()` al momento del evento.
+**Resultados:** 73 tests web (+23 nuevos) y 42 del motor en verde; typecheck/lint limpios; e2e 10/10; precache 6685.80 KiB (+3.3 KiB). Sonda de FPS verificada en el sandbox lento (`low`, mediana ~317 ms).
+**Pendiente:** probar sacudida/FPS en un celular Android real (el sandbox usa GL por software).
+
+---
+
+### Bloque 4 — Escenografía viva  *(~14 h)*  ✅ HECHO
+
+- [x] **4.1** Tablero vivo en reposo: la luz del sol cambia despacio (ciclo de 4 min, crema → dorado, ±10 % de intensidad, nunca oscurece) y 4 sombras de nubes cruzan el tablero. **Desviación:** son sombras, no nubes 3D, para no tapar casillas desde la vista aérea.
+- [x] **4.2** Fichas con gesto propio: maíz y milpa se mecen, café respira y gira, la vaca mueve la cola, el pez aletea, el tractor vibra. Fórmulas simples, desfasadas por jugador, sin modelos nuevos.
+- [x] **4.3** Construcciones: Punto de Atención = casita con puerta y ventana; Centro de Servicio BFA = edificio dorado con techo verde, puerta, ventanas y bandera que ondea. Geometrías compartidas y rebote al aparecer. **Cambio visible:** el hotel pasó de rojo a dorado/verde (paleta BFA, y el rojo no se distinguía del Riesgo).
+- [x] **4.4** Clima por zona, simplificado: neblina sobre Metapán, Chalatenango y Berlín (zona alta) y brillo de sol sobre Sonsonate, Usulután y La Unión (costa). **Desviación:** el motor no tiene datos de región ni altitud, así que la lista de casillas está fija en `scene-life.ts`; pendiente validar con BFA.
+- [x] **4.5** Cámara cinematográfica: zoom +20 % con desplazamiento hacia la casilla, 1.1 s, al comprar (`PurchaseStamp`) o al terminar de caminar a un Riesgo. Cualquier toque la omite. **Desviación:** usa zoom + desplazamiento de vista (no mueve la cámara) para no chocar con los controles orbitales.
+- [x] **4.6** Sin mapas nuevos: se sigue usando `forest_slope_1k.hdr`; la única textura nueva es un degradado de 128 px generado en canvas.
+
+**Ajustes nuevos (panel ✨):** «Escenario vivo» y «Cámara cinematográfica». Ambos se apagan solos en calidad baja y con movimiento reducido (queda la escena estática de antes). La calidad Auto ahora reacciona en vivo si la sonda de FPS baja la gama.
+**Resultados:** 97 tests web (+24 nuevos) y 42 del motor en verde; typecheck/lint limpios; e2e 10/10; precache 6695.15 KiB (+9.4 KiB sobre el Bloque 3). En navegador: el zoom llega a 1.2×, no ocurre con el interruptor apagado, en calidad baja ni con movimiento reducido, y un toque lo cancela.
+**Pendiente:** ver la escena en un celular Android real (sombras de nubes, neblina y consumo de batería); en el sandbox el render es por software.
+
+---
+
+### Bloque 5 — Audio ambiente y tensión  *(~8 h)*  ✅ HECHO
+
+- [x] **5.1** Ambiente generativo (Tone.js, cero archivos) con 4 capas: viento, grillos, pájaros y oleaje. La capa depende de la casilla de la ficha activa: Ahuachapán/Atiquizaya → grillos, zonas de café (Chalchuapa, Santa Tecla, Opico, Jucuapa, Berlín) → pájaros, costa y golfo (Sonsonate, Usulután, La Unión) → oleaje, el resto → viento. Crossfade de 2 s. **Desviación:** la asignación está fija en `audio-mix.ts` (el motor no tiene regiones); pendiente validar con BFA, igual que la del Bloque 4. Las capas en silencio se detienen para ahorrar batería.
+- [x] **5.2** Tensión: sube si **cualquier** jugador tiene saldo < ƒ300 o patrimonio ≥ 85 % de la meta (ƒ4,250); vuelve a `playing` con histéresis (saldo ≥ ƒ400 y patrimonio < ƒ4,000) para que no parpadee. Antes solo miraba al jugador humano con saldo < ƒ300. No toca las reglas de victoria: solo usa `WEALTH_VICTORY`.
+- [x] **5.3** Mezcla: volumen general (también alcanza los efectos de sonido), música y ambiente por separado en ✨, con interruptor de ambiente. Atenuación automática (música −8 dB, ambiente −10 dB) mientras habla la voz (`speak()`), con liberación segura si el navegador no avisa el fin.
+- [x] **5.4** Con la pestaña en segundo plano se suspende el contexto de audio (música y ambiente) y se reanuda al volver.
+
+**Notas:** el ambiente y la música suenan con el botón 🎵 existente (hace falta ese gesto del jugador para iniciar el audio). Los efectos de sonido (`sfx`) usan su propio contexto y no se suspenden en segundo plano: son sonidos cortos.
+**Resultados:** 121 tests web (+24 nuevos) y 42 del motor en verde; typecheck/lint limpios; e2e 10/10; precache 6712.10 KiB (+17 KiB sobre el Bloque 4). Peso agregado de audio ≈ 0 (síntesis). En navegador: capas por región con crossfade (oleaje 0.385 en La Unión, grillos 0.07 en Ahuachapán, pájaros 0.315 en Berlín), atenuación ×0.3, tensión con rival en ƒ250 y en ƒ4,400 y regreso a normal, audio suspendido con la pestaña oculta y capas detenidas al apagar.
+**Pendiente:** escuchar el balance real en un celular Android (niveles de cada capa, sobre todo grillos y oleaje contra la música); el sandbox no tiene salida de audio.
+
+---
+
+### Bloque 6 — Dinámica multijugador  *(~14 h)*  ✅ HECHO
+
+Toca el servidor (`apps/server/src/rooms/GameRoom.ts`) pero **no las reglas**.
+
+- [x] **6.1** Temporizador de turno opcional al crear la sala: *sin límite* (por defecto), 60, 90 o 120 s (el servidor acota a 30–180 s). El plazo se reinicia con cada avance (cambio de jugador, etapa, puja o intercambio). Al vencer, el **piloto automático seguro** juega por quien se pasó. Cuenta regresiva ⏱ en pantalla, sincronizada con la hora del servidor, con aviso a ≤10 s.
+- [x] **6.2** Reconexión a la misma partida (`allowReconnection`, 120 s): ante un corte o recarga el jugador queda **ausente** 📵 (no en bancarrota), el cliente reintenta solo cada 3 s (~105 s) y la pestaña recuerda la partida (`sessionStorage`), así que recargar vuelve a la mesa. **Desviación:** no hay "bot inteligente": ausente = piloto seguro, no un bot que decida compras. Si vence el plazo, pasa a bancarrota como antes. En la sala de espera quien sale se quita (sin reconexión).
+- [x] **6.3** Reacciones: lista cerrada 👏 😅 🌧️ 🌽 (el servidor rechaza cualquier otro emoji) con enfriamiento de 1.5 s y barra de un toque fuera del chat. Opción de sala **"Solo reacciones"**: sin chat de texto (el servidor lo ignora). Por defecto el chat sigue libre, como antes.
+- [x] **6.4** Código corto de 4 caracteres (sin O/I/0/1) visible en grande, botones **WhatsApp** y **Copiar enlace** (`/room/XXXX`); abrir el enlace lleva al lobby con el código ya puesto, y el campo acepta código, enlace pegado o el id largo anterior. **Revancha** en la pantalla de victoria: cuando todos los conectados la piden, la sala se reinicia en el mismo lugar (los ausentes se retiran; empieza el siguiente jugador; la partida se guarda con id `sala-2`, `sala-3`…).
+- [x] **6.5** Pruebas: 47 en el servidor (23 de lógica pura + 24 que simulan la sala real: plazo vencido, ausente, subasta, impuesto, intercambio, desconexión, reconexión, abandono, revancha) y 12 nuevos en el cliente.
+
+**Piloto automático seguro** (`room-logic.ts`): solo tira dados, rechaza comprar (la propiedad pasa a subasta entre los demás), pasa en subastas, rechaza intercambios, tira para salir de Emergencia y termina el turno. Cumple lo **obligatorio** que imponen las reglas (renta, impuesto y efecto de la carta), porque no se puede evitar. **Nunca** compra, construye, puja, hipoteca/deshipoteca, paga multa voluntaria, propone ni acepta intercambios; hay una prueba que lo verifica. Con todos desconectados no juega solo.
+**Notas:** corrige de paso un fallo previo: salir después de terminada la partida volvía a calcular al ganador. Los códigos de sala viven en memoria del proceso (un solo servidor, como hoy); con varios servidores habría que moverlos a una base compartida.
+**Resultados:** 133 tests web (+12) y 47 de servidor (nuevos; ahora `pnpm --filter @agropoly/server test`) en verde; typecheck/lint limpios; e2e 10/10; precache 6721.67 KiB (+9.6 KiB). Prueba real con servidor local y dos navegadores (móvil 393×727): crear con 60 s + solo reacciones, abrir enlace en minúsculas → lobby con código, unirse, iniciar, cuenta regresiva 60→58 s, reacción visible al otro jugador, recarga con regreso automático, piloto al vencer el plazo con aviso a ambos, corte de red con 📵 y recuperación; sin errores de página.
+**Pendiente:** probar en celulares reales con datos móviles (cortes verdaderos); el botón de revancha está cubierto por pruebas del servidor pero no lo recorrí en pantalla (requiere terminar una partida en vivo).
+**Pendiente BFA**: confirmar si se permiten reacciones y enlaces en salas con menores, y si "Solo reacciones" debería ser el valor por defecto para escuelas.
+
+---
+
+### Bloque 7 — Reto diario educativo y racha amable  *(~8 h)*  ✅ HECHO
+
+- [x] **7.1** Reto diario de 3 preguntas (~3 min) en `/reto` («🌽 Reto del Día» en el inicio). Banco de 30 situaciones (`lib/daily-bank.ts`) apoyadas en conceptos del glosario; cada respuesta muestra por qué y la ficha del concepto (definición + analogía salvadoreña). Determinístico por fecha local del dispositivo (sin servidor, funciona sin conexión): el banco se recorre en ciclos barajados de 10 días sin repetir pregunta, y las opciones se barajan por fecha para que la correcta no esté siempre en la misma letra. Solo cuenta el primer intento del día.
+- [x] **7.2** Racha amable: guarda racha actual **y mejor racha**. Faltar días solo reinicia el contador actual (la mejor y el total de retos nunca bajan). Si pasó más de un día se muestra «Hoy empezás una racha nueva. Tu mejor: N días.» Hay pruebas que impiden palabras de culpa o pérdida en todos los mensajes.
+- [x] **7.3** Cinco logros nuevos de aprendizaje en `lib/achievements.ts`: Aprendiz del Día (1.er reto), Semilla de Constancia (racha de 3), Árbol de Constancia (racha de 7), Reto Perfecto (3/3) y Estudioso (10 retos, no hace falta que sean seguidos). Se calculan con la **mejor** racha, así que no se pierden.
+- [x] **7.4** Pantalla con Maicita como guía (intro, retroalimentación en cada respuesta y cierre), barra de progreso, repaso de respuestas al final.
+- [x] **7.5** Compartir: usa el generador del Bloque 2 (se añadió `detail` opcional a `ShareRow` para filas simples; el modo partida no cambia). La tarjeta lleva 🟩/🟨 por pregunta, «Aprendido / A repasar», lo aprendido y la racha.
+- [ ] **7.6** Recordatorio push opt-in: **no se hizo** (era opcional, Fase 4.1; requiere servidor de notificaciones).
+
+**Notas:** la fecha sale del reloj del dispositivo, así que cambiarlo permite repetir o adelantar retos; es aceptable porque no hay premios ni ranking. Analítica: `daily_challenge_started` y `daily_challenge_completed` (sin datos personales).
+**Resultados:** 159 tests web (+26 nuevos: banco, selección por fecha, ciclos, racha, logros, tarjeta); typecheck/lint limpios; e2e 14/14 (4 nuevos del reto, en escritorio y móvil); precache 6745.52 KiB (+23.9 KiB sobre el Bloque 6). En navegador (móvil 393×727, build de producción): recarga **sin red** funciona, el resultado persiste al recargar, el día siguiente trae preguntas distintas con racha 2, saltar días muestra mensaje positivo y conserva la mejor racha, logro nuevo y tarjeta JPG generada; sin errores de página.
+**Pendiente:** probar «modo avión» y compartir (WhatsApp/Instagram) en un celular real.
+**Pendiente BFA**: revisar el banco de 30 preguntas (contenido financiero y tono para edades 9–19; no cita tasas ni productos nuevos) y los textos de Maicita.
+
+---
+
+### Bloque 8 — Voces pregrabadas offline  *(~8 h + trámite BFA)*  🟡 INFRAESTRUCTURA LISTA — audios sin generar
+
+- [x] **8.1** Guion de 18 frases en `lib/voice-lines.json` (6 mascotas: turno, compra, INICIO, impuesto, riesgo, quiebra, construcción, subasta). Una prueba verifica que cada texto sea idéntico a una línea real de `mascot-dialogues.ts`. **La frase de victoria no entra:** lleva el nombre del jugador (dinámica) y seguirá con la voz del dispositivo.
+- [ ] **8.2** Generar y comprimir los audios: **NO hecho.** Falta la llave (`OPENROUTER_API_KEY`) y que BFA apruebe el guion. Proveedor por defecto: **OpenRouter + Gemini TTS** (`google/gemini-3.8-flash-tts`, voz latina/salvadoreña pedida en el texto; una voz Gemini distinta por mascota, configurable con `TTS_VOICE_<MASCOTA>`); ElevenLabs queda como alternativa con `--provider=elevenlabs`. Script listo: `apps/web/scripts/generate-voices.mjs` (`--dry` muestra frases y caracteres sin gastar créditos; convierte con ffmpeg a WebM/Opus mono ~24 kbps; escribe `public/voices/manifest.json` con pesos reales; falla si pasa de 30 KB por archivo o 400 KB en total). Las llamadas a los proveedores no se pudieron probar en el sandbox: probar primero una frase (`--only=maicita-turno`) y escucharla (Gemini a veces lee la instrucción en voz alta; si pasa, ajustar `TTS_STYLE`).
+- [x] **8.3** Reproductor con respaldo (`lib/voice-player.ts`): usa la grabación si existe en el manifiesto; si no hay archivo, no hay manifiesto, el formato no se reproduce o falla `play()`, cae a la voz del dispositivo (`speech.ts`). Baja la música/ambiente mientras habla y respeta el volumen general. `MascotOverlay` ya lo usa. **Sin audios el juego se comporta igual que antes.**
+- [x] **8.4** Caché offline: al empezar partida se descargan todas las voces una vez por sesión (se omite sin conexión o con ahorro de datos). `vite.config.ts`: `/voices/*` CacheFirst con `rangeRequests` y el manifiesto StaleWhileRevalidate; **no** van al precache (no suben el instalador) y se excluyen del `navigateFallback`.
+
+**Aceptación**: voces sin conexión ✔ (por caché tras la primera partida con red, cuando existan los archivos); si faltan, el juego sigue con la voz del dispositivo ✔; presupuesto de peso vigilado por prueba y por el script ✔ (18 × ~15 KB ≈ 270 KB estimados, tope 400 KB).
+**Resultados:** 181 tests web (+22: guion, manifiesto, presupuesto, reproductor con audio falso, prefetch); typecheck/lint limpios; build OK, precache 6749.73 KiB (+4 KiB, solo código); e2e smoke + reto 14/14 con el manifiesto ausente (el servidor devuelve HTML y se trata como vacío).
+**Pendiente:** correr el script con llave real, sumar los `.webm` + `manifest.json` y probar en celular real. Ojo con **iOS antiguo**: WebM/Opus puede no reproducirse y caería a la voz del dispositivo; si importa, generar también `.m4a` (AAC).
+**Pendiente BFA**: aprobar el guion, y confirmar licencia/costos de las voces.
+
+---
+
+### Bloque 9 — Partida rápida de ~15 min *(requiere aprobación BFA)*  *(~10 h)*
+
+**Este bloque SÍ toca una condición de victoria**, por eso va aparte y solo se hace si BFA lo aprueba.
+
+- [x] **9.1** Documento de decisión (ADR) redactado: `docs/adr/ADR-001-partida-rapida.md`, estado **PROPUESTO**. Meta reducida tentativa (ƒ3,000) y alternativas; se calibra por simulación una vez aprobado.
+- [ ] **9.2** Selector "Clásica / Rápida" en el lobby; la clásica queda por defecto y sin cambios.
+- [ ] **9.3** Pruebas del motor para ambos modos y simulación de partidas rápidas.
+- [ ] **9.4** Texto para escuelas y capacitaciones (guía breve del facilitador).
+
+**Estado:** 9.2–9.4 **NO implementados a propósito**: cambian la condición de victoria y esperan aprobación de BFA. No se modificó `packages/game-engine`.
+
+---
+
+### 5.2 Orden recomendado
+
+| Orden | Bloque | Por qué primero |
+|---|---|---|
+| 1 | Bloque 1 | Base de todo + vibración y sonidos variados |
+| 2 | Bloque 2 | Mayor impacto de difusión |
+| 3 | Bloque 3 | Se siente en cada turno |
+| 4 | Bloque 5 | Barato (sin archivos) y sube el ambiente |
+| 5 | Bloque 4 | El más grande; ya con la base y los ajustes listos |
+| 6 | Bloque 6 | Mejora la experiencia de grupo |
+| 7 | Bloque 7 | Da motivo para volver |
+| 8 | Bloque 8 | Depende de trámite BFA |
+| 9 | Bloque 9 | Solo con aprobación |
+
+### 5.3 Dependencias y decisiones pendientes de BFA
+
+- [ ] Texto institucional y enlace de la tarjeta compartible (Bloque 2).
+- [ ] Reacciones y enlaces en salas con menores (Bloque 6).
+- [ ] Banco de preguntas del reto diario (Bloque 7).
+- [ ] Guion, licencia y costo de voces (Bloque 8).
+- [ ] Aprobación de la partida rápida (Bloque 9).
+- [ ] URL pública del juego (Pre-requisito 0.1): la tarjeta y los enlaces de sala la necesitan.
+
+### 5.4 Entregable Fase 5
+
+- [ ] Los bloques aprobados fusionados, cada uno con su nota de peso y rendimiento.
+- [ ] Ajustes de efectos documentados para el usuario.
+- [ ] Prueba en al menos 2 dispositivos Android reales (uno de gama baja).
 
 ---
 
@@ -322,6 +529,7 @@ Semana 6     Espera review Google + fix de feedback
 Semana 7-8   Fase 3: iOS Capacitor + Xcode + App Store submission
 Semana 9-10  Espera review Apple + fix de feedback
 Semana 11+   Fase 4: features mobile-only según prioridad
+Paralelo     Fase 5: bloques de experiencia de juego (no depende de las tiendas; puede arrancar ya sobre la PWA)
 ```
 
 **Total hasta tener app en ambas tiendas**: ~10 semanas (2.5 meses) con 1 dev parcial + coordinación BFA.
@@ -337,6 +545,7 @@ Semana 11+   Fase 4: features mobile-only según prioridad
 | Fase 2 (Android) | 16 | 8 (Play Console + assets) |
 | Fase 3 (iOS) | 24 | 12 (Apple Dev + assets + privacy) |
 | Fase 4 (post) | continuo | continuo |
+| Fase 5 (experiencia de juego, 9 bloques) | ~84 (≈75 sin el Bloque 9) | ~12 (aprobaciones de contenido) |
 | **Total inicial** | **~68h dev** | **~40h BFA** |
 
 ---

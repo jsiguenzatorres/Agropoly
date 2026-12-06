@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { tokens, type TokenId } from '../lib/design-tokens'
 import { useGameStore, type PlayerSetup } from '../store/gameStore'
 import { useMultiplayerStore } from '../store/multiplayerStore'
-import { createRoom, joinRoomById } from '../lib/colyseus'
+import { createRoom, joinRoomByCode, readReconnectToken } from '../lib/colyseus'
+import { extractRoomRef, TURN_OPTIONS, type ChatMode } from '../lib/mp-logic'
 import { shouldOfferTutorial, markTutorialOffered } from '../lib/stats'
 import { TutorialModal } from '../components/ui/TutorialModal'
 
@@ -25,16 +26,34 @@ export function Component() {
   const navigate = useNavigate()
   const initGame = useGameStore(s => s.initGame)
   const setMpRoom = useMultiplayerStore(s => s.setRoom)
+  const resumeMp  = useMultiplayerStore(s => s.resume)
+  const [params]  = useSearchParams()
+  const codeFromUrl = extractRoomRef(params.get('code') ?? '')
 
-  const [mode, setMode]       = useState<Mode>('solo')
+  const [mode, setMode]       = useState<Mode>(codeFromUrl ? 'multi' : 'solo')
   const [name, setName]       = useState('')
   const [token, setToken]     = useState<TokenId>('maiz')
   const [aiCount, setAiCount] = useState(2)
   const [eduMode, setEduMode] = useState(false)
-  const [roomCode, setRoomCode] = useState('')
+  const [roomCode, setRoomCode] = useState(codeFromUrl)
+  const [turnSeconds, setTurnSeconds] = useState(0)
+  const [chatMode, setChatMode] = useState<ChatMode>('free')
+  const [resuming, setResuming] = useState(() => !!readReconnectToken())
   const [connecting, setConnecting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [showTutorial, setShowTutorial] = useState(false)
+
+  // Si la pestaña tenía una partida multijugador en curso (recarga o corte), volver a ella.
+  useEffect(() => {
+    if (!resuming) return
+    let alive = true
+    resumeMp().then(ok => {
+      if (!alive) return
+      if (ok) navigate('/game?mode=multi', { replace: true })
+      else setResuming(false)
+    })
+    return () => { alive = false }
+  }, [resuming, resumeMp, navigate])
 
   // Offer the tutorial automatically after the user has lost 3 games in a row
   useEffect(() => {
@@ -66,7 +85,9 @@ export function Component() {
   async function handleCreateRoom() {
     setError(null); setConnecting(true)
     try {
-      const room = await createRoom({ name: name.trim(), tokenId: token, educationalMode: eduMode })
+      const room = await createRoom({
+        name: name.trim(), tokenId: token, educationalMode: eduMode, turnSeconds, chatMode,
+      })
       setMpRoom(room)
       navigate(`/room/${room.roomId}`)
     } catch (e) {
@@ -79,7 +100,7 @@ export function Component() {
   async function handleJoinRoom(asSpectator = false) {
     setError(null); setConnecting(true)
     try {
-      const room = await joinRoomById(roomCode.trim(), {
+      const room = await joinRoomByCode(extractRoomRef(roomCode), {
         name: name.trim(), tokenId: token, spectator: asSpectator,
       })
       setMpRoom(room, { spectator: asSpectator })
@@ -92,6 +113,16 @@ export function Component() {
   }
 
   const canSubmit = name.trim().length > 0 && !connecting
+
+  if (resuming) {
+    return (
+      <div className="min-h-screen bg-bfa-dark flex items-center justify-center p-6">
+        <p data-testid="resuming" className="text-bfa-gold-500 font-mono text-sm animate-pulse">
+          📶 Volviendo a tu partida…
+        </p>
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-bfa-dark flex flex-col items-center justify-center p-6">
@@ -181,6 +212,40 @@ export function Component() {
           <span className="text-sm text-bfa-cream/70">Modo Educativo BFA</span>
         </button>
 
+        {mode === 'multi' && (
+          <div className="flex flex-col gap-3 rounded-xl bg-white/5 border border-white/10 p-3">
+            <p className="text-xs font-mono tracking-widest text-bfa-cream/50 uppercase">Opciones de la sala (al crearla)</p>
+            <div className="flex flex-col gap-1.5">
+              <label className="text-[11px] text-bfa-cream/60">Tiempo por turno</label>
+              <div className="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="Tiempo por turno">
+                {TURN_OPTIONS.map(o => (
+                  <button
+                    key={o.seconds} type="button" role="radio" aria-checked={turnSeconds === o.seconds}
+                    onClick={() => setTurnSeconds(o.seconds)}
+                    className={`py-1.5 rounded-lg text-[11px] font-mono border transition-all ${
+                      turnSeconds === o.seconds ? 'border-bfa-green-500 bg-bfa-green-500/10 text-bfa-cream'
+                                                : 'border-white/10 text-bfa-cream/50'
+                    }`}
+                  >{o.label}</button>
+                ))}
+              </div>
+              <p className="text-[10px] text-bfa-cream/35">
+                Si alguien se pasa del tiempo, el piloto avanza su turno (nunca compra por él).
+              </p>
+            </div>
+            <button
+              type="button" role="switch" aria-checked={chatMode === 'reactions'}
+              onClick={() => setChatMode(m => m === 'reactions' ? 'free' : 'reactions')}
+              className="flex items-center gap-3 cursor-pointer w-fit text-left"
+            >
+              <div className={`w-10 h-6 rounded-full transition-colors ${chatMode === 'reactions' ? 'bg-bfa-green-500' : 'bg-white/20'} relative`}>
+                <div className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-all ${chatMode === 'reactions' ? 'left-5' : 'left-1'}`} />
+              </div>
+              <span className="text-sm text-bfa-cream/70">Solo reacciones (sin chat de texto)</span>
+            </button>
+          </div>
+        )}
+
         {error && (
           <p className="text-red-400 text-xs font-mono">{error}</p>
         )}
@@ -201,7 +266,8 @@ export function Component() {
             </div>
             <input
               className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-bfa-cream placeholder:text-bfa-cream/30 outline-none focus:border-bfa-green-500/50 font-mono tracking-wider text-center uppercase"
-              placeholder="Código de sala"
+              placeholder="Código de sala (ej. K7P2)"
+              maxLength={120}
               value={roomCode}
               onChange={e => setRoomCode(e.target.value)}
             />

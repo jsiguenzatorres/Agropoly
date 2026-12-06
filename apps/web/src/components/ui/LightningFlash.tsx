@@ -3,6 +3,8 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useGameSource } from '../../store/useGameSource'
+import { shakeScreen } from '../../store/shakeStore'
+import { prefersReducedMotion } from '../../lib/device-tier'
 
 const KEYFRAMES = `
 @keyframes lightning-flash {
@@ -25,7 +27,11 @@ export function LightningFlash({ mode }: { mode: 'solo' | 'multi' }) {
     let newJail = false
     currentJailed.forEach(id => { if (!prevJailed.current.has(id)) newJail = true })
     prevJailed.current = currentJailed
-    if (newJail) setFlashKey(k => k + 1)
+    // Con "reducir movimiento" no hay destello (varios parpadeos seguidos) ni sacudida
+    if (newJail && !prefersReducedMotion()) {
+      setFlashKey(k => k + 1)
+      shakeScreen(0.5)
+    }
   }, [game?.players.map(p => p.jailed).join(',')]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (flashKey === 0) return null

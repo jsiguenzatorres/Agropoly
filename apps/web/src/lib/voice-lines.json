@@ -1,0 +1,23 @@
+{
+  "_nota": "Guion de voces pregrabadas (Bloque 8). Cada texto debe ser IDÉNTICO a una línea de mascot-dialogues.ts (hay una prueba que lo verifica). PENDIENTE: aprobación del guion por BFA.",
+  "lines": [
+    { "id": "maicita-turno",         "mascot": "maicita",     "when": "turno",     "text": "¡Tu turno! ¡Lanzá los dados con todo!" },
+    { "id": "maicita-compra",        "mascot": "maicita",     "when": "compra",    "text": "¡Comprá esa propiedad! ¡Va a rendir un montón!" },
+    { "id": "maicita-cosecha",       "mascot": "maicita",     "when": "cosecha",   "text": "¡Tarjeta Cosecha! ¡Buenas noticias te esperan!" },
+    { "id": "maicita-fin-turno",     "mascot": "maicita",     "when": "fin_turno", "text": "¡Buen turno! ¡A ver qué pasa en el siguiente!" },
+    { "id": "fomento-turno",         "mascot": "don_fomento", "when": "turno",     "text": "Con fe y trabajo, todo sale bien. ¡Lanzá!" },
+    { "id": "fomento-compra",        "mascot": "don_fomento", "when": "compra",    "text": "Invertir en tierra siempre vale la pena." },
+    { "id": "fomento-impuesto",      "mascot": "don_fomento", "when": "impuesto",  "text": "Los impuestos sostienen el país. ¡A pagarlo!" },
+    { "id": "fomento-inicio",        "mascot": "don_fomento", "when": "inicio",    "text": "¡El BFA siempre apoya! ƒ200 para seguir adelante!" },
+    { "id": "fomento-quiebra",       "mascot": "don_fomento", "when": "quiebra",   "text": "A veces caemos. Lo importante es levantarse." },
+    { "id": "vaquita-inicio",        "mascot": "la_vaquita",  "when": "inicio",    "text": "¡Muuu! Pasaste por el BFA Central. ¡Tomá tus ƒ200!" },
+    { "id": "vaquita-cosecha",       "mascot": "la_vaquita",  "when": "cosecha",   "text": "¡Muuu! La buena cosecha alimenta a todos." },
+    { "id": "vaquita-propiedad",     "mascot": "la_vaquita",  "when": "compra",    "text": "¡Muuu! Nueva propiedad. Vas haciendo patrimonio." },
+    { "id": "vaquita-centro",        "mascot": "la_vaquita",  "when": "construccion", "text": "¡Muuu! ¡Un Centro de Servicio BFA! ¡Qué grande!" },
+    { "id": "tormenta-riesgo",       "mascot": "la_tormenta", "when": "riesgo",    "text": "⚡ ¡Cuidado! Los riesgos del campo no perdonan..." },
+    { "id": "tormenta-trueno",       "mascot": "la_tormenta", "when": "riesgo",    "text": "⛈️ Cuando truena, hasta el más fuerte se asusta." },
+    { "id": "tormenta-quiebra",      "mascot": "la_tormenta", "when": "quiebra",   "text": "⛈️ La tormenta pasó. Mañana será otro día." },
+    { "id": "cafe-subasta",          "mascot": "don_cafe",    "when": "subasta",   "text": "¡A subasta! Yo le voy a entrar fuerte. ¡Cuidado!" },
+    { "id": "canche-subasta",        "mascot": "la_canche",   "when": "subasta",   "text": "¡Ay, una subasta! No sé cuánto pujar..." }
+  ]
+}

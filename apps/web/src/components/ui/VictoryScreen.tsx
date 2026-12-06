@@ -9,6 +9,11 @@ import { recordResult } from '../../lib/stats'
 import { checkGameEndUnlocks } from '../../lib/achievements'
 import { dispatchUnlocks } from '../../store/achievementToastStore'
 import { track } from '../../lib/analytics'
+import { buildShareCardModel } from '../../lib/share-card'
+import { shareResult, SHARE_MESSAGES } from '../../lib/share-result'
+import { playHaptic } from '../../lib/haptics'
+import { currentFx } from '../../lib/fx-settings'
+import { scaledCount } from '../../lib/fx-math'
 
 const TOKEN_EMOJI: Record<string, string> = {
   maiz: '🌽', cafe: '☕', vaca: '🐄', tractor: '🚜', milpa: '🌿', pez: '🐟',
@@ -30,7 +35,7 @@ const CONFETTI_KEYFRAMES = `
 `
 
 function Confetti() {
-  const pieces = useMemo(() => Array.from({ length: 60 }, (_, i) => ({
+  const pieces = useMemo(() => Array.from({ length: scaledCount(60, currentFx().particleScale) }, (_, i) => ({
     id: i,
     emoji: CONFETTI_EMOJIS[i % CONFETTI_EMOJIS.length],
     cx: `${Math.random() * 100 - 50}vw`,
@@ -106,6 +111,10 @@ export function VictoryScreen({ mode }: { mode: 'solo' | 'multi' }) {
   const multiGame    = useMultiplayerStore(s => s.game)
   const multiPending = useMultiplayerStore(s => s.pending)
   const multiDisc    = useMultiplayerStore(s => s.disconnect)
+  const rematch      = useMultiplayerStore(s => s.rematch)
+  const rematchVotes = useMultiplayerStore(s => s.rematchVotes)
+  const absentIds    = useMultiplayerStore(s => s.absentIds)
+  const isSpectator  = useMultiplayerStore(s => s.isSpectator)
 
   const game    = mode === 'multi' ? multiGame    : soloGame
   const pending = mode === 'multi' ? multiPending : soloPending
@@ -113,6 +122,8 @@ export function VictoryScreen({ mode }: { mode: 'solo' | 'multi' }) {
   const isOver = pending === 'game_over' && !!game
 
   const [show, setShow] = useState(false)
+  const [sharing, setSharing] = useState(false)
+  const [shareMsg, setShareMsg] = useState('')
   useEffect(() => {
     if (!isOver) { setShow(false); return }
     const t = setTimeout(() => setShow(true), 50)
@@ -167,6 +178,51 @@ export function VictoryScreen({ mode }: { mode: 'solo' | 'multi' }) {
 
   if (!isOver || !game) return null
   const winner = stats.find(s => s.isWinner) ?? stats[0]
+
+  // Tarjeta de resultado: se dibuja en el navegador y se comparte con la hoja nativa
+  // (WhatsApp, etc.). Sin soporte, se descarga la imagen y se copia el texto.
+  const handleShare = async () => {
+    if (sharing) return
+    setSharing(true)
+    setShareMsg('')
+    try {
+      const myIdNow = useMultiplayerStore.getState().mySessionId
+      const human = mode === 'solo'
+        ? game.players.find(p => !p.isAI)
+        : game.players.find(p => p.id === myIdNow)
+      const humanIndex = human ? stats.findIndex(s => s.player.id === human.id) : -1
+      const winnerIndex = Math.max(0, stats.findIndex(s => s.isWinner))
+      const model = buildShareCardModel({
+        players: stats.map(s => ({
+          name: s.player.name, tokenId: s.player.tokenId, netWorth: s.netWorth,
+          propCount: s.propCount, bankrupt: s.player.bankrupt,
+        })),
+        winnerIndex,
+        humanIndex: humanIndex >= 0 ? humanIndex : null,
+        turns: game.turnCount,
+        mode,
+        concepts: mode === 'solo' && game.educationalMode
+          ? conceptosVist.map(id => GLOSARIO[id]?.termino ?? id)
+          : [],
+        url: `${window.location.origin}/`,
+      })
+      const { renderShareCard } = await import('../../lib/share-card-render')
+      const blob = await renderShareCard(model)
+      track('share_card_generated', { mode, players: stats.length, humanWon: humanIndex >= 0 && humanIndex === winnerIndex })
+      const outcome = await shareResult({
+        blob, text: model.text, title: 'AGROPOLY BFA', filename: 'agropoly-resultado.jpg',
+      })
+      if (outcome !== 'cancelled' && outcome !== 'failed') {
+        track('share_card_shared', { mode, method: outcome })
+        playHaptic('achievement')
+      }
+      setShareMsg(SHARE_MESSAGES[outcome])
+    } catch {
+      setShareMsg(SHARE_MESSAGES.failed)
+    } finally {
+      setSharing(false)
+    }
+  }
 
   const handleHome = () => {
     if (mode === 'multi') multiDisc()
@@ -310,8 +366,21 @@ export function VictoryScreen({ mode }: { mode: 'solo' | 'multi' }) {
             {game.turnCount} turnos jugados · modo {mode}
           </p>
 
+          {/* Compartir resultado */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '4px' }}>
+            <button onClick={handleShare} disabled={sharing} className="btn-secondary" style={{ width: '100%' }}>
+              {sharing ? 'Preparando tarjeta…' : '📤 Compartir resultado'}
+            </button>
+            <p role="status" aria-live="polite" style={{
+              color: 'rgba(245,232,200,0.7)', fontSize: '11px', margin: 0,
+              textAlign: 'center', minHeight: '14px', fontFamily: 'monospace',
+            }}>
+              {shareMsg}
+            </p>
+          </div>
+
           {/* Actions */}
-          <div style={{ display: 'flex', gap: '10px', marginTop: '4px' }}>
+          <div style={{ display: 'flex', gap: '10px', marginTop: '0' }}>
             <button onClick={handleHome} className="btn-secondary" style={{ flex: 1 }}>
               Inicio
             </button>
@@ -319,6 +388,22 @@ export function VictoryScreen({ mode }: { mode: 'solo' | 'multi' }) {
               🔄 Nueva partida
             </button>
           </div>
+          {mode === 'multi' && !isSpectator && (() => {
+            const meVoted = rematchVotes.includes(myId)
+            const here = (multiGame?.players ?? []).filter(p => !absentIds.includes(p.id))
+            const voted = here.filter(p => rematchVotes.includes(p.id)).length
+            return (
+              <button
+                onClick={rematch}
+                disabled={meVoted || here.length < 2}
+                data-testid="rematch-btn"
+                className="btn-gold"
+                style={{ width: '100%', marginTop: '10px' }}
+              >
+                {meVoted ? `✋ Esperando revancha… ${voted}/${here.length}` : `⚔️ Revancha con la misma sala (${voted}/${here.length})`}
+              </button>
+            )
+          })()}
 
           {/* Brand footer */}
           <div style={{

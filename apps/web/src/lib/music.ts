@@ -4,6 +4,9 @@
 // Tracks pick a different key/tempo/instrument blend per mood. Crossfade 2s between tracks.
 
 import * as Tone from 'tone'
+import { backgroundAction, linearToDb, musicLevel } from './audio-mix'
+import { currentVolumes, isDucked, onDuckChange } from './audio-bus'
+import { useFxSettings } from './fx-settings'
 
 export type Track = 'lobby' | 'playing' | 'tension' | 'victory' | 'bankrupt'
 
@@ -29,8 +32,30 @@ let marimba: Tone.PolySynth | null = null
 let reverb: Tone.Reverb | null = null
 let loop: Tone.Loop | null = null
 let enabled = false
+let trackDb = -14                       // volumen propio de la pista actual
+let cleanups: Array<() => void> = []
+
+/** Ajuste por volumen general/música del jugador y por atenuación al hablar (dB). */
+function levelDb(): number {
+  return linearToDb(musicLevel(currentVolumes(), isDucked()))
+}
+
+function applyMusicLevel(rampSeconds: number) {
+  marimba?.volume.rampTo(trackDb + levelDb(), rampSeconds)
+}
+
+/** Ahorra batería: con la pestaña en segundo plano se suspende el audio (música y ambiente). */
+function onVisibility() {
+  const action = backgroundAction(document.hidden, enabled)
+  const raw = Tone.getContext().rawContext as AudioContext
+  if (action === 'suspend') void raw.suspend()
+  else if (action === 'resume') void raw.resume()
+}
 
 export function isMusicEnabled(): boolean { return enabled }
+
+/** Pista que está sonando (null si la música está apagada). */
+export function currentTrack(): Track | null { return activeTrack }
 
 export async function startMusic() {
   if (enabled) return
@@ -44,6 +69,16 @@ export async function startMusic() {
     initialized = true
   }
   enabled = true
+  cleanups = [
+    useFxSettings.subscribe((st, prev) => {
+      if (st.volMaster !== prev.volMaster || st.volMusic !== prev.volMusic) applyMusicLevel(0.25)
+    }),
+    onDuckChange(() => applyMusicLevel(0.3)),
+  ]
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', onVisibility)
+    cleanups.push(() => document.removeEventListener('visibilitychange', onVisibility))
+  }
 }
 
 export function stopMusic() {
@@ -54,6 +89,10 @@ export function stopMusic() {
   Tone.Transport.stop()
   activeTrack = null
   enabled = false
+  cleanups.forEach(c => c())
+  cleanups = []
+  // Si se apagó con la pestaña oculta, el contexto quedó suspendido: se deja listo para la próxima vez.
+  void (Tone.getContext().rawContext as AudioContext).resume()
 }
 
 export function setTrack(track: Track) {
@@ -62,7 +101,8 @@ export function setTrack(track: Track) {
   activeTrack = track
   const cfg = TRACKS[track]
   Tone.Transport.bpm.rampTo(cfg.bpm, 1.5)
-  marimba.volume.rampTo(cfg.volume, 1.5)
+  trackDb = cfg.volume
+  marimba.volume.rampTo(trackDb + levelDb(), 1.5)
   if (reverb) reverb.wet.rampTo(cfg.reverb, 1.5)
 
   loop?.stop()

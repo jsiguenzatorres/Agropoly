@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from 'react'
 import { BOARD_DATA } from '@agropoly/game-engine'
 import { useGameSource } from '../../store/useGameSource'
 import { sfx } from '../../lib/sfx'
+import { currentFx } from '../../lib/fx-settings'
+import { scaledCount } from '../../lib/fx-math'
 
 const KEYFRAMES = `
 @keyframes tile-fx-fall {
@@ -23,6 +25,8 @@ const KEYFRAMES = `
 interface Burst {
   id: number
   kind: 'cosecha' | 'riesgo' | 'go' | 'tax' | 'jail' | 'prop' | 'free' | 'station' | 'utility'
+  /** Factor de cantidad según calidad (0..1) */
+  scale: number
 }
 
 const EMOJIS_BY_KIND: Record<Burst['kind'], string[]> = {
@@ -48,11 +52,11 @@ interface Particle {
   fall: boolean  // true = falls from top; false = burst from center
 }
 
-function buildParticles(kind: Burst['kind']): Particle[] {
+function buildParticles(kind: Burst['kind'], scale: number): Particle[] {
   const emojis = EMOJIS_BY_KIND[kind]
   const burst = kind === 'go' || kind === 'prop'
   const count = kind === 'cosecha' || kind === 'go' ? 22 : kind === 'riesgo' || kind === 'jail' ? 10 : 14
-  return Array.from({ length: count }, (_, i) => ({
+  return Array.from({ length: scaledCount(count, scale) }, (_, i) => ({
     id: i,
     emoji: emojis[i % emojis.length],
     left: burst ? 50 + (Math.random() - 0.5) * 40 : 10 + Math.random() * 80,
@@ -70,7 +74,7 @@ export function TileEffectFX({ mode }: Props) {
   const game = useGameSource(mode).game
   const [bursts, setBursts] = useState<Burst[]>([])
   const lastPos = useRef<Record<string, number>>({})
-  let nextId = useRef(1)
+  const nextId = useRef(1)
 
   useEffect(() => {
     if (!game) return
@@ -81,12 +85,15 @@ export function TileEffectFX({ mode }: Props) {
         if (!space) return
         const kind = (space.type === 'gotojail' ? 'jail' : space.type) as Burst['kind']
         if (!EMOJIS_BY_KIND[kind]) return
-        const id = nextId.current++
-        setBursts(bs => [...bs, { id, kind }])
-        setTimeout(() => setBursts(bs => bs.filter(b => b.id !== id)), 2800)
+        const scale = currentFx().particleScale
+        if (scale > 0) {
+          const id = nextId.current++
+          setBursts(bs => [...bs, { id, kind, scale }])
+          setTimeout(() => setBursts(bs => bs.filter(b => b.id !== id)), 2800)
+        }
         // Themed sound when applicable (only the most distinctive ones)
-        if (kind === 'go')       try { sfx.passGo() } catch {}
-        else if (kind === 'jail') try { sfx.bankruptcy() } catch {}
+        if (kind === 'go')       try { sfx.passGo() } catch { /* audio opcional */ }
+        else if (kind === 'jail') try { sfx.bankruptcy() } catch { /* audio opcional */ }
       }
       lastPos.current[p.id] = p.position
     })
@@ -99,15 +106,15 @@ export function TileEffectFX({ mode }: Props) {
       <style>{KEYFRAMES}</style>
       <div style={{ position: 'fixed', inset: 0, zIndex: 68, pointerEvents: 'none', overflow: 'hidden' }}>
         {bursts.map(b => (
-          <BurstLayer key={b.id} kind={b.kind} />
+          <BurstLayer key={b.id} kind={b.kind} scale={b.scale} />
         ))}
       </div>
     </>
   )
 }
 
-function BurstLayer({ kind }: { kind: Burst['kind'] }) {
-  const particles = useRef<Particle[]>(buildParticles(kind))
+function BurstLayer({ kind, scale }: { kind: Burst['kind']; scale: number }) {
+  const particles = useRef<Particle[]>(buildParticles(kind, scale))
   return (
     <>
       {particles.current.map(p => (

@@ -147,6 +147,7 @@ function Chapter({ historia, sceneIdx, setSceneIdx, onBackToList, onPrevChapter,
     }, contentRef)
     narrate(historia, sceneKey)
     return () => { ctx.revert(); stopSpeech() }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- se re-ejecuta por mascotaId, no por la identidad del objeto
   }, [sceneIdx, historia.mascotaId, sceneKey])
 
   const prevScene = () => { if (sceneIdx > 0)              setSceneIdx(sceneIdx - 1) }

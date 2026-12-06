@@ -13,6 +13,11 @@ import {
   GameStateSchema, PlayerState, BoardSpaceState,
 } from '../schema/GameState'
 import { saveSession } from '../db'
+import {
+  isAllowedReaction, parseChatMode, parseTurnSeconds, RateLimiter, REACTION_COOLDOWN_MS,
+  planAutopilot, planTradeResponse, stepKey, deadlineFor, generateRoomCode, rematchReady,
+  RECONNECT_SECONDS, type AutoAction,
+} from './room-logic'
 
 const rollD6 = () => Math.floor(Math.random() * 6) + 1
 
@@ -23,22 +28,53 @@ interface JoinOptions {
   spectator?: boolean
 }
 
+interface CreateOptions {
+  turnSeconds?: number
+  chatMode?: string
+}
+
+const TICK_MS = 500
+const CHAT_COOLDOWN_MS = 700
+
 export class GameRoom extends Room<GameStateSchema> {
   maxClients = 6
   private startedAt = 0
   private persisted = false
 
+  // Códigos de sala en uso (un solo proceso de servidor, como hoy). Se liberan en onDispose.
+  private static activeCodes = new Set<string>()
+  private lastStepKey = ''
+  private stepSince = 0
+  private lastTradeKey = ''
+  private lastTimeSync = 0
+  private tradeSince = 0
+  private readonly reactionLimiter = new RateLimiter(REACTION_COOLDOWN_MS)
+  private readonly chatLimiter = new RateLimiter(CHAT_COOLDOWN_MS)
+
   // ── Lifecycle ──────────────────────────────────────────────────────────────
 
-  onCreate(_options: unknown) {
+  onCreate(options: CreateOptions | undefined) {
     this.setState(new GameStateSchema())
     this.populateBoard()
     this.populateDecks()
+
+    this.state.turnSeconds = parseTurnSeconds(options?.turnSeconds)
+    this.state.chatMode    = parseChatMode(options?.chatMode)
+    let code = generateRoomCode()
+    for (let i = 0; i < 50 && GameRoom.activeCodes.has(code); i++) code = generateRoomCode()
+    GameRoom.activeCodes.add(code)
+    this.state.roomCode = code
+    // Metadata visible en el listado de salas: permite unirse por código.
+    void this.setMetadata({ code, turnSeconds: this.state.turnSeconds, chatMode: this.state.chatMode })
+
+    // Latido del piloto automático y de los plazos de turno.
+    this.clock.setInterval(() => this.tick(), TICK_MS)
 
     this.onMessage('start_game', client => {
       if (this.state.hostId !== client.sessionId) return
       if (this.state.phase !== 'waiting') return
       if (this.state.players.length < 2) return
+      this.state.rematchVotes.clear()
       this.state.phase = 'playing'
       this.state.pending = 'roll'
       this.state.currentPlayerIndex = 0
@@ -90,8 +126,10 @@ export class GameRoom extends Room<GameStateSchema> {
 
     // Chat + reactions — ephemeral, broadcast to all clients (not persisted in schema)
     this.onMessage('chat_msg', (client, msg: { text?: string }) => {
+      if (this.state.chatMode === 'reactions') return   // sala solo con reacciones: sin texto libre
       const player = this.state.players.find((p: PlayerState) => p.id === client.sessionId)
       if (!player) return
+      if (!this.chatLimiter.allow(client.sessionId, Date.now())) return
       const text = String(msg?.text ?? '').slice(0, 200).trim()
       if (!text) return
       this.broadcast('chat_msg', { fromId: client.sessionId, fromName: player.name, text, ts: Date.now() })
@@ -99,15 +137,20 @@ export class GameRoom extends Room<GameStateSchema> {
     this.onMessage('react', (client, msg: { emoji?: string }) => {
       const player = this.state.players.find((p: PlayerState) => p.id === client.sessionId)
       if (!player) return
-      const emoji = String(msg?.emoji ?? '').slice(0, 4)
-      if (!emoji) return
+      const emoji = msg?.emoji
+      if (!isAllowedReaction(emoji)) return             // lista cerrada: 👏 😅 🌧️ 🌽
+      if (!this.reactionLimiter.allow(client.sessionId, Date.now())) return
       this.broadcast('react', { fromId: client.sessionId, fromName: player.name, emoji, ts: Date.now() })
     })
 
-    console.log(`[GameRoom] Created — roomId=${this.roomId}`)
+    this.onMessage('rematch', client => this.voteRematch(client.sessionId))
+
+    console.log(`[GameRoom] Created — roomId=${this.roomId} code=${code}`)
   }
 
   onJoin(client: Client, options: JoinOptions) {
+    // El cliente usa esta hora para que la cuenta regresiva no dependa de su propio reloj.
+    client.send('server_time', Date.now())
     // Spectators may join at any time — they don't enter the players array
     if (options.spectator) {
       console.log(`[GameRoom] Spectator ${options.name ?? client.sessionId} joined`)
@@ -128,8 +171,10 @@ export class GameRoom extends Room<GameStateSchema> {
     console.log(`[GameRoom] ${player.name} joined (${this.state.players.length}/${this.maxClients})`)
   }
 
-  onLeave(client: Client, _consented: boolean) {
+  async onLeave(client: Client, consented: boolean) {
     const idx = this.state.players.findIndex((p: PlayerState) => p.id === client.sessionId)
+    this.reactionLimiter.forget(client.sessionId)
+    this.chatLimiter.forget(client.sessionId)
     if (idx < 0) return
     const player = this.state.players[idx]
     if (!player) return
@@ -140,18 +185,187 @@ export class GameRoom extends Room<GameStateSchema> {
         newHost.isHost = true
         this.state.hostId = newHost.id
       }
-    } else {
-      player.bankrupt = true
-      if (this.state.players[this.state.currentPlayerIndex]?.id === client.sessionId) {
-        this.endTurn()
-      }
-      this.checkGameOver()
+      console.log(`[GameRoom] ${player.name} left the lobby`)
+      return
     }
-    console.log(`[GameRoom] ${player?.name ?? client.sessionId} left`)
+    // Partida en curso o terminada: el jugador queda "ausente" y el piloto automático
+    // seguro juega por él mientras se espera que vuelva (cierre de pestaña, señal, etc.).
+    player.connected = false
+    if (!consented) {
+      try {
+        await this.allowReconnection(client, RECONNECT_SECONDS)
+        player.connected = true
+        console.log(`[GameRoom] ${player.name} reconnected`)
+        return
+      } catch {
+        // venció el plazo: se trata como abandono
+      }
+    }
+    if (this.state.phase !== 'playing') return          // terminada mientras esperábamos
+    this.forfeit(player)
+    console.log(`[GameRoom] ${player.name} left`)
+  }
+
+  /** Abandono definitivo (salida voluntaria o plazo de reconexión vencido). */
+  private forfeit(player: PlayerState) {
+    player.bankrupt = true
+    if (this.state.players[this.state.currentPlayerIndex]?.id === player.id && !this.state.hasAuction) {
+      this.endTurn()
+    }
+    this.checkGameOver()
   }
 
   onDispose() {
+    GameRoom.activeCodes.delete(this.state.roomCode)
     console.log(`[GameRoom] Disposing ${this.roomId}`)
+  }
+
+  // ── Plazos de turno y piloto automático seguro (Fase 5 · Bloque 6) ─────────
+  // El piloto NUNCA compra, construye, puja, hipoteca, paga multas voluntarias ni acepta
+  // intercambios: solo avanza el turno y cumple lo que las reglas imponen (renta, impuesto,
+  // efecto de carta). Ver room-logic.ts.
+
+  private connectedPlayers(): PlayerState[] {
+    return this.state.players.filter((p: PlayerState) => p.connected)
+  }
+
+  /** Latido del servidor. Público para poder probarlo con un reloj simulado. */
+  tick(now: number = Date.now()) {
+    if (now - this.lastTimeSync >= 5000) {
+      this.lastTimeSync = now
+      this.broadcast('server_time', now)
+    }
+    if (this.state.phase !== 'playing') {
+      if (this.state.turnDeadline !== 0) this.state.turnDeadline = 0
+      return
+    }
+    const s = this.state
+    const tradeKey = s.hasTradeOffer ? `${s.tradeOffer.fromId}>${s.tradeOffer.toId}` : ''
+    const key = stepKey({
+      phase: s.phase, turnCount: s.turnCount, currentPlayerIndex: s.currentPlayerIndex,
+      pending: s.pending, auctionBidderId: s.hasAuction ? s.auction.currentBidderId : '',
+      gameNumber: s.gameNumber, tradeKey,
+    })
+    if (key !== this.lastStepKey) {
+      this.lastStepKey = key
+      this.stepSince = now
+      s.turnDeadline = deadlineFor(now, s.turnSeconds)
+    }
+    // Si no queda nadie conectado no se juega sola: se congela el plazo hasta que vuelvan.
+    if (this.connectedPlayers().length === 0) {
+      this.stepSince = now
+      s.turnDeadline = deadlineFor(now, s.turnSeconds)
+      this.tradeSince = now
+      return
+    }
+
+    if (s.hasTradeOffer) {
+      if (tradeKey !== this.lastTradeKey) { this.lastTradeKey = tradeKey; this.tradeSince = now }
+      const responder = s.players.find((p: PlayerState) => p.id === s.tradeOffer.toId)
+      const act = planTradeResponse({
+        now, since: this.tradeSince, responderConnected: !!responder?.connected, turnSeconds: s.turnSeconds,
+      })
+      if (act) {
+        this.rejectTrade()
+        this.broadcast('autopilot', { playerId: responder?.id ?? '', playerName: responder?.name ?? '', reason: responder?.connected ? 'timeout' : 'absent', action: act })
+      }
+      return
+    }
+    this.lastTradeKey = ''
+
+    const actor = s.hasAuction
+      ? s.players.find((p: PlayerState) => p.id === s.auction.currentBidderId)
+      : s.players[s.currentPlayerIndex]
+    if (!actor) return
+    const plan = planAutopilot({
+      now, stepSince: this.stepSince, deadline: s.turnDeadline,
+      actorConnected: actor.connected, pending: s.pending, hasAuction: s.hasAuction,
+    })
+    if (!plan) return
+    this.runAuto(plan.action)
+    this.broadcast('autopilot', { playerId: actor.id, playerName: actor.name, reason: plan.reason, action: plan.action })
+  }
+
+  private runAuto(action: AutoAction) {
+    switch (action) {
+      case 'roll_dice':     return this.rollDice()
+      case 'skip_buy':      return this.skipBuy()
+      case 'confirm_rent':  return this.confirmRent()
+      case 'confirm_tax':   return this.confirmTax()
+      case 'draw_card':     return this.drawCard()
+      case 'apply_card':    return this.applyCard()
+      case 'roll_for_jail': return this.rollForJail()
+      case 'end_turn':      return this.endTurn()
+      case 'pass_auction':  return this.passAuction()
+      case 'reject_trade':  return this.rejectTrade()
+    }
+  }
+
+  // ── Revancha ───────────────────────────────────────────────────────────────
+
+  private voteRematch(sessionId: string) {
+    if (this.state.phase !== 'game_over') return
+    const p = this.state.players.find((x: PlayerState) => x.id === sessionId)
+    if (!p || !p.connected) return
+    if (!this.state.rematchVotes.includes(sessionId)) this.state.rematchVotes.push(sessionId)
+    this.maybeStartRematch()
+  }
+
+  private maybeStartRematch() {
+    const connectedIds = this.connectedPlayers().map((p: PlayerState) => p.id)
+    if (!rematchReady(Array.from(this.state.rematchVotes) as string[], connectedIds as string[])) return
+    this.resetForRematch()
+  }
+
+  /** Reinicia la partida en la misma sala con los jugadores que siguen conectados. */
+  private resetForRematch() {
+    const s = this.state
+    for (let i = s.players.length - 1; i >= 0; i--) {
+      if (!s.players[i]!.connected) s.players.splice(i, 1)
+    }
+    if (!s.players.some((p: PlayerState) => p.id === s.hostId) && s.players[0]) {
+      s.hostId = s.players[0].id
+    }
+    s.players.forEach((p: PlayerState) => {
+      p.balance = STARTING_BALANCE
+      p.position = 0
+      p.jailed = false
+      p.jailTurns = 0
+      p.jailFreeCards = 0
+      p.bankrupt = false
+      p.properties.clear()
+      p.isHost = p.id === s.hostId
+    })
+    s.board.forEach((b: BoardSpaceState) => { b.ownerId = ''; b.buildings = 0; b.mortgaged = false })
+    s.cosechaDeckIds.clear()
+    s.riesgoDeckIds.clear()
+    this.populateDecks()
+    s.hasPendingCard = false
+    s.pendingCard.id = ''
+    s.hasAuction = false
+    s.auction.spaceId = -1
+    s.auction.currentBid = 0
+    s.auction.highBidderId = ''
+    s.auction.currentBidderId = ''
+    s.auction.participants.clear()
+    this.clearTradeOffer()
+    s.lastDice.d1 = 0
+    s.lastDice.d2 = 0
+    s.lastDice.doubles = false
+    s.climate = 'sol'
+    s.pendingAmount = 0
+    s.doublesCount = 0
+    s.turnCount = 0
+    s.winnerId = ''
+    s.rematchVotes.clear()
+    s.gameNumber++
+    s.currentPlayerIndex = (s.gameNumber - 1) % s.players.length   // rota quién empieza
+    s.pending = 'roll'
+    s.phase = 'playing'
+    this.persisted = false
+    this.startedAt = Date.now()
+    this.lastStepKey = ''
+    console.log(`[GameRoom] Rematch #${s.gameNumber} in ${this.roomId}`)
   }
 
   // ── Setup helpers ──────────────────────────────────────────────────────────
@@ -780,7 +994,7 @@ export class GameRoom extends Room<GameStateSchema> {
 
       saveSession({
         session: {
-          id:              this.roomId,
+          id:              this.state.gameNumber > 1 ? `${this.roomId}-${this.state.gameNumber}` : this.roomId,
           startedAt:       this.startedAt || Date.now(),
           endedAt:         Date.now(),
           mode:            'multi',

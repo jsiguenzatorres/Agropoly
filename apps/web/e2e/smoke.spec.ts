@@ -5,7 +5,7 @@ test.describe('AGROPOLY BFA — smoke tests', () => {
     await page.goto('/')
     // Click through intro to skip to phase 4
     await page.click('body')
-    await expect(page.getByText('AGROPOLY')).toBeVisible({ timeout: 5000 })
+    await expect(page.getByRole('heading', { name: 'AGROPOLY' })).toBeVisible({ timeout: 5000 })
     await expect(page.getByRole('button', { name: 'Nueva Partida' })).toBeVisible()
     await expect(page.getByRole('button', { name: /Cómo Jugar/ })).toBeVisible()
   })

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useGameStore } from '../../store/gameStore'
 import { useMultiplayerStore } from '../../store/multiplayerStore'
+import { TurnTimerChip } from './MultiStatus'
 import { useGameSource } from '../../store/useGameSource'
 import { sfx } from '../../lib/sfx'
 import { DIALOGUES } from '../../lib/mascot-dialogues'
@@ -9,10 +10,14 @@ import { postSoloSession } from '../../lib/sessions-api'
 import {
   canBuild, canMortgage, canUnmortgage, canSellBuilding,
   mortgageValue, unmortgageCost, sellBuildingValue,
-  HOTEL_LEVEL, AUCTION_MIN_BID, CLIMATE_INFO,
+  HOTEL_LEVEL, AUCTION_MIN_BID, CLIMATE_INFO, getNetWorth,
 } from '@agropoly/game-engine'
 import { TradeComposeModal } from './TradeModal'
 import { VoiceSettingsButton } from './VoiceSettingsButton'
+import { FxSettingsButton } from './FxSettingsButton'
+import { AnimatedFomentos } from './AnimatedFomentos'
+import { shakeScreen } from '../../store/shakeStore'
+import { lossShakeIntensity } from '../../lib/fx-math'
 import { track } from '../../lib/analytics'
 import { aiShouldBuy, aiBuildPicks, aiAuctionBid } from '../../lib/ai'
 import { isVoiceCommandSupported, startVoiceCommands, type VoiceCommandHandle } from '../../lib/voice-command'
@@ -21,6 +26,8 @@ import { logEvent } from '../../store/eventLogStore'
 import { emitMoneyFlow } from '../../store/moneyFlowStore'
 import { useChipFxStore } from '../../store/chipFxStore'
 import { startMusic, stopMusic, setTrack, isMusicEnabled } from '../../lib/music'
+import { startAmbience, stopAmbience, setAmbienceTile } from '../../lib/ambience'
+import { chooseTrack, nextTension } from '../../lib/audio-mix'
 
 const GROUP_NAMES: Record<number, string> = {
   0: 'Occidente I', 1: 'Occidente II', 2: 'Centro Norte',
@@ -75,11 +82,12 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
     drawCard, applyCard, payJailFine, rollForJail, endTurn,
     build, sellBuilding, mortgage, unmortgage,
     placeBid, passAuction, auction,
-    useJailFreeCard,
+    useJailFreeCard: playJailFreeCard,
   } = src
   // Mascot/EduTip state lives only in the local gameStore — both modes use it
   const showMascot = useGameStore(s => s.showMascot)
   const showEduTip = useGameStore(s => s.showEduTip)
+  const absentIds = useMultiplayerStore(s => s.absentIds)
 
   const player = game?.players[game?.currentPlayerIndex ?? 0] ?? null
   const locked = isMoving
@@ -125,17 +133,40 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
   const humanPlayer = game?.players.find(p => mode === 'multi' ? p.id === src.mySessionId : !p.isAI)
 
   // Music: lifecycle + adaptive track selection
+  // Tensión: sube si ALGUIEN tiene saldo bajo o está cerca de la meta de patrimonio (con histéresis)
+  const tenseRef = useRef(false)
+  const tensionEntries = (game?.players ?? [])
+    .filter(p => !p.bankrupt)
+    .map(p => ({ balance: p.balance, netWorth: getNetWorth(p, game!.board) }))
+  const tensionKey = tensionEntries.map(e => `${e.balance}:${e.netWorth}`).join('|')
+  // Región sonora: la casilla de la ficha activa
+  const ambienceTile = game ? game.players[game.currentPlayerIndex]?.position ?? 0 : 0
+
   useEffect(() => {
-    if (musicOn) startMusic().then(() => setTrack('playing'))
-    else stopMusic()
-  }, [musicOn])
+    if (musicOn) {
+      startMusic().then(() => {
+        setTrack('playing')
+        startAmbience()
+        setAmbienceTile(ambienceTile)
+      })
+    } else {
+      stopAmbience()
+      stopMusic()
+    }
+    return () => { stopAmbience() }
+  }, [musicOn]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!isMusicEnabled()) return
-    if (pending === 'game_over') setTrack('victory')
-    else if (humanPlayer?.bankrupt) setTrack('bankrupt')
-    else if (humanPlayer && humanPlayer.balance < 300) setTrack('tension')
-    else setTrack('playing')
-  }, [pending, humanPlayer?.balance, humanPlayer?.bankrupt]) // eslint-disable-line react-hooks/exhaustive-deps
+    tenseRef.current = nextTension(tenseRef.current, tensionEntries)
+    setTrack(chooseTrack({
+      gameOver: pending === 'game_over',
+      humanBankrupt: !!humanPlayer?.bankrupt,
+      tense: tenseRef.current,
+    }))
+  }, [pending, tensionKey, humanPlayer?.bankrupt]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (isMusicEnabled()) setAmbienceTile(ambienceTile)
+  }, [ambienceTile])
 
   const prevBalance = useRef<number | null>(null)
   const prevBalances = useRef<Record<string, number>>({})
@@ -177,6 +208,8 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
         // Chip animations for both players involved
         flashChip(l.id, 'loss')
         flashChip(winnerId, 'gain')
+        // Pérdida grande de la persona que juega: sacudida del tablero
+        if (humanPlayer && l.id === humanPlayer.id) shakeScreen(lossShakeIntensity(l.amt))
         // If the HUMAN is one of the parties, fire their personal mascot reaction (delayed slightly so
         // the money-flow arrow visually arrives first)
         const human = game.players.find(p => mode === 'multi' ? p.id === src.mySessionId : !p.isAI)
@@ -194,6 +227,7 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
       } else {
         emitMoneyFlow(l.id, 'bank', l.amt)
         flashChip(l.id, 'loss')
+        if (humanPlayer && l.id === humanPlayer.id) shakeScreen(lossShakeIntensity(l.amt))
       }
     })
     gains.forEach((g, i) => {
@@ -230,6 +264,7 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
       if (p.bankrupt && !lastBankruptRef.current.has(p.id)) {
         lastBankruptRef.current.add(p.id)
         track('bankruptcy', { name: p.name, tokenId: p.tokenId, isAI: p.isAI })
+        shakeScreen(0.8)
         setTimeout(() => showMascot(DIALOGUES.commentary_bankruptcy(p.name)), 1500)
       }
     })
@@ -250,11 +285,13 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
       }
       lastJailedRef.current[p.id] = p.jailFreeCards
     })
+  /* eslint-disable react-hooks/exhaustive-deps -- deps derivadas a propósito: solo reaccionar a cambios reales */
   }, [
     game?.board.map(s => s.buildings).join(','),
     game?.players.map(p => `${p.bankrupt}-${p.jailFreeCards}-${p.jailed}`).join(','),
     game?.climate,
-  ]) // eslint-disable-line react-hooks/exhaustive-deps
+  ])
+  /* eslint-enable react-hooks/exhaustive-deps */
 
   // Event log: capture turn transitions and dice rolls
   const lastTurnLogged = useRef<number>(-1)
@@ -356,12 +393,12 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
     const t = setTimeout(() => {
       const space = game.board[player.position]
       if      (pending === 'roll')       rollDice()
-      else if (pending === 'buy')        space && aiShouldBuy(player, space, game.board) ? confirmBuy() : skipBuy()
+      else if (pending === 'buy')        { if (space && aiShouldBuy(player, space, game.board)) confirmBuy(); else skipBuy() }
       else if (pending === 'pay_rent')   confirmRent()
       else if (pending === 'pay_tax')    confirmTax()
       else if (pending === 'cosecha' || pending === 'riesgo') drawCard()
       else if (pending === 'apply_card') applyCard()
-      else if (pending === 'jail_choice') player.jailFreeCards > 0 ? useJailFreeCard() : rollForJail()
+      else if (pending === 'jail_choice') { if (player.jailFreeCards > 0) playJailFreeCard(); else rollForJail() }
       else if (pending === 'end') {
         // Difficulty-aware build loop (uses aiBuildPicks). Re-query store after each build.
         let safety = 20
@@ -424,8 +461,9 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
                 {p.difficulty === 'easy' ? 'EZ' : p.difficulty === 'hard' ? 'HARD' : 'EXP'}
               </span>
             )}
-            <span className="text-bfa-cream/70 whitespace-nowrap">ƒ{p.balance}</span>
+            <span className="text-bfa-cream/70 whitespace-nowrap">ƒ<AnimatedFomentos value={p.balance} /></span>
             {p.jailed && <span title="En Emergencia">🔒</span>}
+            {mode === 'multi' && absentIds.includes(p.id) && <span title="Sin conexión: el piloto juega por él" data-testid="absent-badge">📵</span>}
           </div>
         )})}
       </div>
@@ -465,6 +503,11 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
           horizontal-scroll container (z-20, mobile) doesn't intercept its clicks. */}
       <div className="absolute top-12 left-36 sm:top-4 sm:left-[420px] z-30">
         <VoiceSettingsButton />
+      </div>
+
+      {/* Ajustes de efectos (vibración, calidad) — junto al botón de voz */}
+      <div className="absolute top-12 left-[15.5rem] sm:top-4 sm:left-[560px] z-30">
+        <FxSettingsButton />
       </div>
 
       {/* BFA brand watermark — desktop only, bottom-right corner, subtle */}
@@ -510,8 +553,9 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
 
         {/* Turn indicator */}
         <p className="text-bfa-cream/60 text-xs font-mono tracking-wider">
-          {player.isAI ? '🤖' : '👤'} {player.name} · ƒ{player.balance}
+          {player.isAI ? '🤖' : '👤'} {player.name} · ƒ<AnimatedFomentos value={player.balance} />
         </p>
+        {mode === 'multi' && <TurnTimerChip />}
 
         {/* Animation indicator */}
         {locked && (
@@ -619,7 +663,7 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
               <>
                 {player.jailFreeCards > 0 && (
                   <button
-                    onClick={() => { sfx.jail(); useJailFreeCard() }}
+                    onClick={() => { sfx.jail(); playJailFreeCard() }}
                     className="btn-gold w-full"
                   >
                     🎟️ Usar Carta Libre ({player.jailFreeCards})

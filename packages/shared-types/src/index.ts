@@ -1,4 +1,6 @@
 // Re-exports game-engine types for consumers that don't depend on the full engine
+import type { MascotId, Emotion } from '@agropoly/game-engine'
+
 export type {
   GamePhase,
   Difficulty,
@@ -52,5 +54,3 @@ export interface LeaderboardEntry {
   gameDate: string
 }
 
-// Re-export MascotId for convenience
-import type { MascotId } from '@agropoly/game-engine'

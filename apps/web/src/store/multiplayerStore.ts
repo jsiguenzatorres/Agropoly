@@ -4,6 +4,12 @@ import { BOARD_DATA } from '@agropoly/game-engine'
 import type { GameState, Player, BoardSpace, Card } from '@agropoly/game-engine'
 import type { PendingAction, AuctionState } from './gameStore'
 import { useChatStore } from './chatStore'
+import {
+  reconnectRoom, readReconnectToken, saveReconnectToken, clearReconnectToken,
+} from '../lib/colyseus'
+import {
+  shouldReconnect, RECONNECT_INTERVAL_MS, RECONNECT_MAX_ATTEMPTS, type ChatMode,
+} from '../lib/mp-logic'
 
 export interface TradeOffer {
   fromId: string
@@ -40,6 +46,18 @@ interface MultiplayerStore {
   auction: AuctionState | null
   tradeOffer: TradeOffer | null
 
+  // Bloque 6
+  roomCode: string
+  turnSeconds: number
+  turnDeadline: number          // ms epoch del servidor; 0 = sin límite
+  serverOffset: number          // servidor − cliente (ms), para la cuenta regresiva
+  chatMode: ChatMode
+  absentIds: string[]           // jugadores sin conexión (el piloto juega por ellos)
+  rematchVotes: string[]
+  gameNumber: number
+  reconnecting: boolean
+  autopilot: { playerId: string; playerName: string; reason: string; ts: number } | null
+
   setRoom: (room: Room | null, opts?: { spectator?: boolean }) => void
   disconnect: () => void
 
@@ -67,7 +85,19 @@ interface MultiplayerStore {
   useJailFreeCard: () => void
   sendChat:    (text: string) => void
   sendReact:   (emoji: string) => void
+  rematch:     () => void
+  /** Intenta volver a la partida guardada en esta pestaña (recarga o corte). */
+  resume:      () => Promise<boolean>
 }
+
+const EMPTY_BLOCK6 = {
+  roomCode: '', turnSeconds: 0, turnDeadline: 0, chatMode: 'free' as ChatMode,
+  absentIds: [] as string[], rematchVotes: [] as string[], gameNumber: 1,
+  reconnecting: false, autopilot: null,
+}
+
+let intentionalLeave = false
+let reconnectRun = 0   // invalida reintentos viejos
 
 // ── Schema projection: turn an ArraySchema/MapSchema state into plain GameState shape
 
@@ -148,15 +178,22 @@ export const useMultiplayerStore = create<MultiplayerStore>((set, get) => ({
   isHost: false,
   auction: null,
   tradeOffer: null,
+  ...EMPTY_BLOCK6,
+  serverOffset: 0,
 
   setRoom(room, opts) {
     if (!room) {
+      reconnectRun++
       set({ room: null, mySessionId: '', connected: false, isSpectator: false, game: null,
             pending: 'roll', lastDice: null, pendingCard: null, pendingAmount: 0,
-            phase: 'waiting', hostId: '', isHost: false })
+            phase: 'waiting', hostId: '', isHost: false, auction: null, tradeOffer: null,
+            ...EMPTY_BLOCK6 })
       return
     }
-    set({ room, mySessionId: room.sessionId, connected: true, isSpectator: !!opts?.spectator })
+    intentionalLeave = false
+    const spectator = !!opts?.spectator
+    set({ room, mySessionId: room.sessionId, connected: true, isSpectator: spectator, reconnecting: false })
+    if (!spectator) saveReconnectToken(room)
 
     const apply = () => {
       const s: any = room.state
@@ -193,6 +230,13 @@ export const useMultiplayerStore = create<MultiplayerStore>((set, get) => ({
         isHost: s.hostId === room.sessionId,
         auction,
         tradeOffer,
+        roomCode: s.roomCode ?? '',
+        turnSeconds: s.turnSeconds ?? 0,
+        turnDeadline: s.turnDeadline ?? 0,
+        chatMode: s.chatMode === 'reactions' ? 'reactions' : 'free',
+        absentIds: (s.players as any[]).filter(p => p.connected === false).map(p => p.id as string),
+        rematchVotes: Array.from((s.rematchVotes ?? []) as Iterable<string>),
+        gameNumber: s.gameNumber ?? 1,
       })
     }
 
@@ -207,16 +251,48 @@ export const useMultiplayerStore = create<MultiplayerStore>((set, get) => ({
       useChatStore.getState().appendReaction({ fromName: r.fromName, emoji: r.emoji })
     })
 
-    room.onLeave(() => {
+    room.onMessage('server_time', (serverNow: number) => {
+      set({ serverOffset: serverNow - Date.now() })
+    })
+    room.onMessage('autopilot', (a: { playerId: string; playerName: string; reason: string }) => {
+      set({ autopilot: { ...a, ts: Date.now() } })
+    })
+
+    room.onLeave((code: number) => {
+      const token = readReconnectToken()
+      if (!spectator && get().phase !== 'waiting' && shouldReconnect(code, intentionalLeave, !!token)) {
+        // Corte (señal, pantalla apagada): se conserva la partida en pantalla y se reintenta.
+        set({ reconnecting: true })
+        void retryReconnect(++reconnectRun)
+        return
+      }
       useChatStore.getState().reset()
+      clearReconnectToken()
       get().setRoom(null)
     })
   },
 
   disconnect() {
+    intentionalLeave = true
+    reconnectRun++
     const { room } = get()
+    clearReconnectToken()
     if (room) room.leave().catch(() => {})
-    set({ room: null, mySessionId: '', connected: false, game: null })
+    useChatStore.getState().reset()
+    set({ room: null, mySessionId: '', connected: false, game: null, ...EMPTY_BLOCK6 })
+  },
+
+  async resume() {
+    const token = readReconnectToken()
+    if (!token) return false
+    try {
+      const room = await reconnectRoom(token)
+      get().setRoom(room)
+      return true
+    } catch {
+      clearReconnectToken()
+      return false
+    }
   },
 
   startGame()    { get().room?.send('start_game') },
@@ -242,7 +318,27 @@ export const useMultiplayerStore = create<MultiplayerStore>((set, get) => ({
   useJailFreeCard()   { get().room?.send('use_jail_card') },
   sendChat(text)      { get().room?.send('chat_msg', { text }) },
   sendReact(emoji)    { get().room?.send('react', { emoji }) },
+  rematch()           { get().room?.send('rematch') },
 }))
+
+async function retryReconnect(run: number) {
+  for (let i = 0; i < RECONNECT_MAX_ATTEMPTS; i++) {
+    await new Promise(r => setTimeout(r, RECONNECT_INTERVAL_MS))
+    if (run !== reconnectRun) return            // salió a propósito o hay otro intento en marcha
+    const token = readReconnectToken()
+    if (!token) break
+    try {
+      const room = await reconnectRoom(token)
+      if (run !== reconnectRun) { room.leave().catch(() => {}); return }
+      useMultiplayerStore.getState().setRoom(room)
+      return
+    } catch { /* sigue intentando mientras el servidor espera */ }
+  }
+  if (run !== reconnectRun) return
+  useChatStore.getState().reset()
+  clearReconnectToken()
+  useMultiplayerStore.getState().setRoom(null)
+}
 
 if (import.meta.env.DEV) {
   ;(window as unknown as { __mpStore: typeof useMultiplayerStore }).__mpStore = useMultiplayerStore
