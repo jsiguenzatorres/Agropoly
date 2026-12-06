@@ -35,8 +35,25 @@ export default defineConfig({
         // build fails and the game would not be playable offline.
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         // Don't try to cache the WebSocket / Colyseus endpoints
-        navigateFallbackDenylist: [/^\/colyseus/, /^\/api/],
+        navigateFallbackDenylist: [/^\/colyseus/, /^\/api/, /^\/voices\//],
         runtimeCaching: [
+          // Voces grabadas de las mascotas (opcionales, ≤400 KB): se guardan al jugar y quedan offline.
+          {
+            urlPattern: ({ url }) => url.pathname === '/voices/manifest.json',
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'agropoly-voices-manifest', cacheableResponse: { statuses: [200] } },
+          },
+          {
+            urlPattern: ({ url, request }) =>
+              request.method === 'GET' && url.pathname.startsWith('/voices/') && !url.pathname.endsWith('manifest.json'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'agropoly-voices',
+              rangeRequests: true,
+              cacheableResponse: { statuses: [0, 200] },
+              expiration: { maxEntries: 40, maxAgeSeconds: 60 * 60 * 24 * 90 },
+            },
+          },
           // Historias del Campo: show the last downloaded version when offline.
           {
             urlPattern: ({ url, request }) =>

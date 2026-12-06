@@ -447,14 +447,16 @@ Toca el servidor (`apps/server/src/rooms/GameRoom.ts`) pero **no las reglas**.
 
 ---
 
-### Bloque 8 — Voces pregrabadas offline  *(~8 h + trámite BFA)*
+### Bloque 8 — Voces pregrabadas offline  *(~8 h + trámite BFA)*  🟡 INFRAESTRUCTURA LISTA — audios sin generar
 
-- [ ] **8.1** Definir 15–20 frases clave (por mascota, incluidas en `lib/mascot-dialogues.ts`): bienvenida, compra, INICIO, Riesgo, quiebra, victoria.
-- [ ] **8.2** Generar y comprimir (`.ogg`/`.webm`, ~10–20 KB cada una) con el flujo de ElevenLabs ya contemplado; revisar derechos de uso.
-- [ ] **8.3** Reproductor con respaldo: si no hay archivo, usar la voz del navegador actual (`speech.ts`).
-- [ ] **8.4** Precache de los audios (R6, R7) y carga diferida por mascota.
+- [x] **8.1** Guion de 18 frases en `lib/voice-lines.json` (6 mascotas: turno, compra, INICIO, impuesto, riesgo, quiebra, construcción, subasta). Una prueba verifica que cada texto sea idéntico a una línea real de `mascot-dialogues.ts`. **La frase de victoria no entra:** lleva el nombre del jugador (dinámica) y seguirá con la voz del dispositivo.
+- [ ] **8.2** Generar y comprimir los audios: **NO hecho.** Falta llave de ElevenLabs, ids de voz por mascota y que BFA apruebe el guion. Script listo: `apps/web/scripts/generate-voices.mjs` (`--dry` muestra frases y caracteres sin gastar créditos; convierte con ffmpeg a WebM/Opus mono ~24 kbps; escribe `public/voices/manifest.json` con pesos reales; falla si pasa de 30 KB por archivo o 400 KB en total). La llamada a ElevenLabs no se pudo probar en el sandbox: revisar la primera corrida.
+- [x] **8.3** Reproductor con respaldo (`lib/voice-player.ts`): usa la grabación si existe en el manifiesto; si no hay archivo, no hay manifiesto, el formato no se reproduce o falla `play()`, cae a la voz del dispositivo (`speech.ts`). Baja la música/ambiente mientras habla y respeta el volumen general. `MascotOverlay` ya lo usa. **Sin audios el juego se comporta igual que antes.**
+- [x] **8.4** Caché offline: al empezar partida se descargan todas las voces una vez por sesión (se omite sin conexión o con ahorro de datos). `vite.config.ts`: `/voices/*` CacheFirst con `rangeRequests` y el manifiesto StaleWhileRevalidate; **no** van al precache (no suben el instalador) y se excluyen del `navigateFallback`.
 
-**Aceptación**: las voces suenan sin conexión; si faltan, el juego sigue con la voz del dispositivo; no se supera el presupuesto de peso.
+**Aceptación**: voces sin conexión ✔ (por caché tras la primera partida con red, cuando existan los archivos); si faltan, el juego sigue con la voz del dispositivo ✔; presupuesto de peso vigilado por prueba y por el script ✔ (18 × ~15 KB ≈ 270 KB estimados, tope 400 KB).
+**Resultados:** 181 tests web (+22: guion, manifiesto, presupuesto, reproductor con audio falso, prefetch); typecheck/lint limpios; build OK, precache 6749.73 KiB (+4 KiB, solo código); e2e smoke + reto 14/14 con el manifiesto ausente (el servidor devuelve HTML y se trata como vacío).
+**Pendiente:** correr el script con llave real, sumar los `.webm` + `manifest.json` y probar en celular real. Ojo con **iOS antiguo**: WebM/Opus puede no reproducirse y caería a la voz del dispositivo; si importa, generar también `.m4a` (AAC).
 **Pendiente BFA**: aprobar el guion, y confirmar licencia/costos de las voces.
 
 ---

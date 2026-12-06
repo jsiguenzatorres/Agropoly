@@ -2,15 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useGameStore } from '../../store/gameStore'
 import type { Mood } from '../../lib/mascot-dialogues'
 import { sfx } from '../../lib/sfx'
-import { speak, stopSpeech } from '../../lib/speech'
-
-// Strip emoji/icons from the text so the TTS engine doesn't try to spell them out
-function cleanForSpeech(text: string): string {
-  return text
-    .replace(/[\u{1F000}-\u{1FFFF}]|[\u{2600}-\u{27BF}]|[\u{1F300}-\u{1F9FF}]/gu, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
+import { speakLine, stopLine } from '../../lib/voice-player'
 
 // Pitch/rate per mascot — quick character flavor without TTS voice changes
 const SPEECH_TONE: Record<string, { rate: number; pitch: number }> = {
@@ -570,7 +562,8 @@ export function MascotOverlay() {
     // Narrate the line — slight delay so the SFX cue plays first
     const tone = SPEECH_TONE[mascot.id] ?? { rate: 1.0, pitch: 1.0 }
     timers.current.push(setTimeout(() => {
-      speak(cleanForSpeech(mascot.text), tone)
+      // Grabación del guion si existe (Bloque 8); si no, la voz del dispositivo, como antes.
+      void speakLine(mascot.id, mascot.text, tone)
     }, 350))
 
     // one frame later: trigger CSS transition into view
@@ -582,12 +575,12 @@ export function MascotOverlay() {
       timers.current.push(setTimeout(() => dismissMascot(), 450))
     }, 4500))
 
-    return () => { clearAll(); stopSpeech() }
+    return () => { clearAll(); stopLine() }
   }, [mascotSeq]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleDismiss = () => {
     clearAll(); timers.current = []
-    stopSpeech()
+    stopLine()
     setShown(false)
     timers.current.push(setTimeout(() => dismissMascot(), 450))
   }

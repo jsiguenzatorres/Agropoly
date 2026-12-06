@@ -29,6 +29,7 @@ import { useFxSettings } from '../lib/fx-settings'
 import { startFpsProbe } from '../lib/fps-probe'
 import { setMeasuredLow } from '../lib/device-tier'
 import { track } from '../lib/analytics'
+import { prefetchVoices } from '../lib/voice-player'
 
 const GameScene = lazy(() => import('../components/three/GameScene'))
 
@@ -123,6 +124,11 @@ export function Component() {
       setActiveRoll({ d1: dice.d1, d2: dice.d2, key })
     }
   }, [dice?.d1, dice?.d2]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Voces grabadas: se bajan una vez por sesión al empezar la partida (si hay conexión y no hay ahorro de datos)
+  useEffect(() => {
+    if (game) void prefetchVoices()
+  }, [!!game]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sacudida de pantalla: solo mueve el contenedor del tablero
   const boardRef = useRef<HTMLDivElement>(null)
