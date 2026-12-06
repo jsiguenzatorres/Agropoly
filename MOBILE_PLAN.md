@@ -431,17 +431,19 @@ Toca el servidor (`apps/server/src/rooms/GameRoom.ts`) pero **no las reglas**.
 
 ---
 
-### Bloque 7 — Reto diario educativo y racha amable  *(~8 h)*
+### Bloque 7 — Reto diario educativo y racha amable  *(~8 h)*  ✅ HECHO
 
-- [ ] **7.1** Reto diario de ~3 minutos (ej. "¿Qué harías con ƒ300 en esta situación?") sacado de `edu-tips`/`glosario`, determinístico por fecha (sin servidor, funciona offline).
-- [ ] **7.2** Racha de días con **mejor racha guardada**: faltar un día no la borra con castigo (R5), solo reinicia el contador actual.
-- [ ] **7.3** Logros nuevos en `lib/achievements.ts` ligados a aprender (no a azar).
-- [ ] **7.4** Pantalla/tarjeta del reto, con la mascota Maicita como guía.
-- [ ] **7.5** Resultado del reto compartible con el generador del Bloque 2.
-- [ ] **7.6** (Opcional, Fase 4.1) Recordatorio push opt-in, sin insistencia.
+- [x] **7.1** Reto diario de 3 preguntas (~3 min) en `/reto` («🌽 Reto del Día» en el inicio). Banco de 30 situaciones (`lib/daily-bank.ts`) apoyadas en conceptos del glosario; cada respuesta muestra por qué y la ficha del concepto (definición + analogía salvadoreña). Determinístico por fecha local del dispositivo (sin servidor, funciona sin conexión): el banco se recorre en ciclos barajados de 10 días sin repetir pregunta, y las opciones se barajan por fecha para que la correcta no esté siempre en la misma letra. Solo cuenta el primer intento del día.
+- [x] **7.2** Racha amable: guarda racha actual **y mejor racha**. Faltar días solo reinicia el contador actual (la mejor y el total de retos nunca bajan). Si pasó más de un día se muestra «Hoy empezás una racha nueva. Tu mejor: N días.» Hay pruebas que impiden palabras de culpa o pérdida en todos los mensajes.
+- [x] **7.3** Cinco logros nuevos de aprendizaje en `lib/achievements.ts`: Aprendiz del Día (1.er reto), Semilla de Constancia (racha de 3), Árbol de Constancia (racha de 7), Reto Perfecto (3/3) y Estudioso (10 retos, no hace falta que sean seguidos). Se calculan con la **mejor** racha, así que no se pierden.
+- [x] **7.4** Pantalla con Maicita como guía (intro, retroalimentación en cada respuesta y cierre), barra de progreso, repaso de respuestas al final.
+- [x] **7.5** Compartir: usa el generador del Bloque 2 (se añadió `detail` opcional a `ShareRow` para filas simples; el modo partida no cambia). La tarjeta lleva 🟩/🟨 por pregunta, «Aprendido / A repasar», lo aprendido y la racha.
+- [ ] **7.6** Recordatorio push opt-in: **no se hizo** (era opcional, Fase 4.1; requiere servidor de notificaciones).
 
-**Aceptación**: el reto cambia cada día, se guarda en local, funciona en modo avión, y la racha nunca muestra mensajes de culpa.
-**Pendiente BFA**: revisar el banco de preguntas (contenido financiero, edades 9–19).
+**Notas:** la fecha sale del reloj del dispositivo, así que cambiarlo permite repetir o adelantar retos; es aceptable porque no hay premios ni ranking. Analítica: `daily_challenge_started` y `daily_challenge_completed` (sin datos personales).
+**Resultados:** 159 tests web (+26 nuevos: banco, selección por fecha, ciclos, racha, logros, tarjeta); typecheck/lint limpios; e2e 14/14 (4 nuevos del reto, en escritorio y móvil); precache 6745.52 KiB (+23.9 KiB sobre el Bloque 6). En navegador (móvil 393×727, build de producción): recarga **sin red** funciona, el resultado persiste al recargar, el día siguiente trae preguntas distintas con racha 2, saltar días muestra mensaje positivo y conserva la mejor racha, logro nuevo y tarjeta JPG generada; sin errores de página.
+**Pendiente:** probar «modo avión» y compartir (WhatsApp/Instagram) en un celular real.
+**Pendiente BFA**: revisar el banco de 30 preguntas (contenido financiero y tono para edades 9–19; no cita tasas ni productos nuevos) y los textos de Maicita.
 
 ---
 

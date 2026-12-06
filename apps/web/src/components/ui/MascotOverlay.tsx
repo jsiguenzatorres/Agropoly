@@ -146,7 +146,7 @@ function DonFomentoSVG({ mood }: { mood: Mood }) {
 }
 
 // ─── Maicita (estudiante alegre) ───────────────────────────────────────────────
-function MaicitaSVG({ mood }: { mood: Mood }) {
+export function MaicitaSVG({ mood }: { mood: Mood }) {
   const worried = mood === 'worried' || mood === 'sad'
   const excited = mood === 'excited'
   return (

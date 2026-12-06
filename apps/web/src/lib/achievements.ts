@@ -61,6 +61,37 @@ export const ACHIEVEMENTS: Record<string, Achievement> = {
     title: 'Experto Financiero',
     description: 'Alcanzá ƒ5,000 de patrimonio neto en una partida.',
   },
+  // Reto diario: logros de aprender (no de azar). La mejor racha no baja, así que no se pierden.
+  aprendiz_diario: {
+    id: 'aprendiz_diario',
+    icon: '📘',
+    title: 'Aprendiz del Día',
+    description: 'Completá tu primer reto diario.',
+  },
+  racha_3: {
+    id: 'racha_3',
+    icon: '🌱',
+    title: 'Semilla de Constancia',
+    description: 'Completá el reto diario 3 días seguidos.',
+  },
+  racha_7: {
+    id: 'racha_7',
+    icon: '🌳',
+    title: 'Árbol de Constancia',
+    description: 'Completá el reto diario 7 días seguidos.',
+  },
+  reto_perfecto: {
+    id: 'reto_perfecto',
+    icon: '🎯',
+    title: 'Reto Perfecto',
+    description: 'Respondé las 3 preguntas del reto diario correctamente.',
+  },
+  estudioso: {
+    id: 'estudioso',
+    icon: '📚',
+    title: 'Estudioso',
+    description: 'Completá 10 retos diarios (no hace falta que sean seguidos).',
+  },
 }
 
 export type AchievementId = keyof typeof ACHIEVEMENTS

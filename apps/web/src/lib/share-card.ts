@@ -41,6 +41,8 @@ export interface ShareRow {
   isHuman: boolean
   /** 0..1, patrimonio relativo al mayor de la partida. */
   barPct: number
+  /** Si existe, la fila se dibuja en modo simple (sin barra ni patrimonio): se usa en el reto diario. */
+  detail?: string
 }
 
 export interface ShareCardModel {

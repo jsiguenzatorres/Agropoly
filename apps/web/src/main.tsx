@@ -44,6 +44,10 @@ const router = createBrowserRouter([
     lazy: () => import('./routes/leaderboard'),
   },
   {
+    path: '/reto',
+    lazy: () => import('./routes/reto'),
+  },
+  {
     path: '/achievements',
     lazy: () => import('./routes/achievements'),
   },

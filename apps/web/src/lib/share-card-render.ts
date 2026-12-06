@@ -136,7 +136,16 @@ export function drawShareCard(
     ctx.font = `700 28px ${BODY_FONT}`
     ctx.fillStyle = r.bankrupt ? 'rgba(253,248,238,0.5)' : GOLD
     const label = `${r.emoji} ${r.name}${r.isHuman ? ' (yo)' : ''}`
-    ctx.fillText(fit(ctx, label, 330), 132, mid + 1)
+    ctx.fillText(fit(ctx, label, r.detail !== undefined ? 640 : 330), 132, mid + 1)
+
+    if (r.detail !== undefined) {
+      // Fila simple (reto diario): solo etiqueta a la derecha.
+      ctx.textAlign = 'right'
+      ctx.font = `700 26px ${BODY_FONT}`
+      ctx.fillStyle = r.isWinner ? GOLD : 'rgba(253,248,238,0.75)'
+      ctx.fillText(fit(ctx, r.detail, 300), W - 76, mid + 1)
+      return
+    }
 
     // Barra de patrimonio relativo
     const barX = 500, barW = 330, barH = 14
