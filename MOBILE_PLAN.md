@@ -465,10 +465,12 @@ Toca el servidor (`apps/server/src/rooms/GameRoom.ts`) pero **no las reglas**.
 
 **Este bloque SÍ toca una condición de victoria**, por eso va aparte y solo se hace si BFA lo aprueba.
 
-- [ ] **9.1** Documento de decisión (ADR): meta de patrimonio reducida y duración objetivo, sin alterar el modo clásico.
+- [x] **9.1** Documento de decisión (ADR) redactado: `docs/adr/ADR-001-partida-rapida.md`, estado **PROPUESTO**. Meta reducida tentativa (ƒ3,000) y alternativas; se calibra por simulación una vez aprobado.
 - [ ] **9.2** Selector "Clásica / Rápida" en el lobby; la clásica queda por defecto y sin cambios.
 - [ ] **9.3** Pruebas del motor para ambos modos y simulación de partidas rápidas.
 - [ ] **9.4** Texto para escuelas y capacitaciones (guía breve del facilitador).
+
+**Estado:** 9.2–9.4 **NO implementados a propósito**: cambian la condición de victoria y esperan aprobación de BFA. No se modificó `packages/game-engine`.
 
 ---
 
