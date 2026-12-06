@@ -1,6 +1,8 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMultiplayerStore } from '../store/multiplayerStore'
+import { ReconnectBanner } from '../components/ui/MultiStatus'
+import { extractRoomRef, isRoomCode, roomShareUrl, whatsappShareLink } from '../lib/mp-logic'
 
 export function Component() {
   const { roomId } = useParams<{ roomId: string }>()
@@ -11,10 +13,17 @@ export function Component() {
   const connected   = useMultiplayerStore(s => s.connected)
   const startGame   = useMultiplayerStore(s => s.startGame)
   const disconnect  = useMultiplayerStore(s => s.disconnect)
+  const roomCode    = useMultiplayerStore(s => s.roomCode)
+  const turnSeconds = useMultiplayerStore(s => s.turnSeconds)
+  const chatMode    = useMultiplayerStore(s => s.chatMode)
+  const [copied, setCopied] = useState(false)
 
   useEffect(() => {
-    if (!connected) navigate('/lobby', { replace: true })
-  }, [connected, navigate])
+    if (connected) return
+    // Enlace compartido (/room/K7P2) abierto sin estar dentro: ir al lobby con el código ya puesto.
+    const ref = extractRoomRef(roomId ?? '')
+    navigate(isRoomCode(ref) ? `/lobby?code=${ref}` : '/lobby', { replace: true })
+  }, [connected, navigate, roomId])
 
   useEffect(() => {
     if (phase === 'playing') navigate('/game?mode=multi', { replace: true })
@@ -23,17 +32,39 @@ export function Component() {
   if (!connected) return null
 
   const players = game?.players ?? []
+  const code = roomCode || roomId || ''
+  const origin = typeof window !== 'undefined' ? window.location.origin : ''
   const canStart = isHost && players.length >= 2
 
   return (
     <div className="min-h-screen bg-bfa-dark flex flex-col items-center justify-center p-6">
+      <ReconnectBanner />
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_40%_at_50%_0%,rgba(46,139,74,0.2)_0%,transparent_70%)]" />
 
       <div className="relative z-10 w-full max-w-md glass-card p-8 flex flex-col gap-6">
         <div>
           <p className="text-xs font-mono tracking-widest text-bfa-cream/50 uppercase">Sala</p>
-          <p className="font-display font-bold text-2xl text-bfa-gold-500 tracking-wider select-all">{roomId}</p>
+          <p data-testid="room-code" className="font-display font-bold text-4xl text-bfa-gold-500 tracking-[0.3em] select-all">{code}</p>
           <p className="text-xs text-bfa-cream/40 mt-1">Comparte este código con tus amigos</p>
+          <div className="flex gap-2 mt-3">
+            <a
+              href={whatsappShareLink(origin, code)} target="_blank" rel="noopener noreferrer"
+              data-testid="share-whatsapp"
+              className="btn-secondary text-xs flex-1 text-center"
+            >💬 WhatsApp</a>
+            <button
+              type="button" data-testid="share-copy"
+              className="btn-secondary text-xs flex-1"
+              onClick={() => {
+                navigator.clipboard?.writeText(roomShareUrl(origin, code)).then(() => {
+                  setCopied(true); setTimeout(() => setCopied(false), 1800)
+                }).catch(() => {})
+              }}
+            >{copied ? '✓ Copiado' : '🔗 Copiar enlace'}</button>
+          </div>
+          <p className="text-[10px] text-bfa-cream/35 mt-2">
+            {turnSeconds > 0 ? `⏱ ${turnSeconds} s por turno` : '⏱ Sin límite de tiempo'} · {chatMode === 'reactions' ? '💬 solo reacciones' : '💬 chat libre'}
+          </p>
         </div>
 
         <div className="flex flex-col gap-2">

@@ -413,18 +413,21 @@ Mayor retorno para BFA: cada partida terminada puede convertirse en difusión.
 
 ---
 
-### Bloque 6 — Dinámica multijugador  *(~14 h)*
+### Bloque 6 — Dinámica multijugador  *(~14 h)*  ✅ HECHO
 
 Toca el servidor (`apps/server/src/rooms/GameRoom.ts`) pero **no las reglas**.
 
-- [ ] **6.1** Temporizador de turno configurable (ej. 60–90 s) con jugada automática segura (tirar dados / terminar turno / no comprar) cuando se agota. Opcional y apagado por defecto en salas privadas.
-- [ ] **6.2** Cambio humano ↔ bot si alguien se desconecta, y reconexión a la misma partida (`allowReconnection` de Colyseus).
-- [ ] **6.3** Reacciones rápidas (👏 😅 🌧️ 🌽) en vez de solo chat escrito; lista cerrada = más segura para menores.
-- [ ] **6.4** Código de sala corto + enlace para WhatsApp (`/room/XXXX`) y botón "Revancha" al terminar.
-- [ ] **6.5** Pruebas: simulación de desconexión, de plazo vencido y de reconexión (vitest en server).
+- [x] **6.1** Temporizador de turno opcional al crear la sala: *sin límite* (por defecto), 60, 90 o 120 s (el servidor acota a 30–180 s). El plazo se reinicia con cada avance (cambio de jugador, etapa, puja o intercambio). Al vencer, el **piloto automático seguro** juega por quien se pasó. Cuenta regresiva ⏱ en pantalla, sincronizada con la hora del servidor, con aviso a ≤10 s.
+- [x] **6.2** Reconexión a la misma partida (`allowReconnection`, 120 s): ante un corte o recarga el jugador queda **ausente** 📵 (no en bancarrota), el cliente reintenta solo cada 3 s (~105 s) y la pestaña recuerda la partida (`sessionStorage`), así que recargar vuelve a la mesa. **Desviación:** no hay "bot inteligente": ausente = piloto seguro, no un bot que decida compras. Si vence el plazo, pasa a bancarrota como antes. En la sala de espera quien sale se quita (sin reconexión).
+- [x] **6.3** Reacciones: lista cerrada 👏 😅 🌧️ 🌽 (el servidor rechaza cualquier otro emoji) con enfriamiento de 1.5 s y barra de un toque fuera del chat. Opción de sala **"Solo reacciones"**: sin chat de texto (el servidor lo ignora). Por defecto el chat sigue libre, como antes.
+- [x] **6.4** Código corto de 4 caracteres (sin O/I/0/1) visible en grande, botones **WhatsApp** y **Copiar enlace** (`/room/XXXX`); abrir el enlace lleva al lobby con el código ya puesto, y el campo acepta código, enlace pegado o el id largo anterior. **Revancha** en la pantalla de victoria: cuando todos los conectados la piden, la sala se reinicia en el mismo lugar (los ausentes se retiran; empieza el siguiente jugador; la partida se guarda con id `sala-2`, `sala-3`…).
+- [x] **6.5** Pruebas: 47 en el servidor (23 de lógica pura + 24 que simulan la sala real: plazo vencido, ausente, subasta, impuesto, intercambio, desconexión, reconexión, abandono, revancha) y 12 nuevos en el cliente.
 
-**Aceptación**: una mesa con un jugador ausente no queda detenida; ninguna acción automática puede comprar propiedades ni gastar fomentos por el jugador.
-**Pendiente BFA**: confirmar si se permiten reacciones y enlaces en salas con menores.
+**Piloto automático seguro** (`room-logic.ts`): solo tira dados, rechaza comprar (la propiedad pasa a subasta entre los demás), pasa en subastas, rechaza intercambios, tira para salir de Emergencia y termina el turno. Cumple lo **obligatorio** que imponen las reglas (renta, impuesto y efecto de la carta), porque no se puede evitar. **Nunca** compra, construye, puja, hipoteca/deshipoteca, paga multa voluntaria, propone ni acepta intercambios; hay una prueba que lo verifica. Con todos desconectados no juega solo.
+**Notas:** corrige de paso un fallo previo: salir después de terminada la partida volvía a calcular al ganador. Los códigos de sala viven en memoria del proceso (un solo servidor, como hoy); con varios servidores habría que moverlos a una base compartida.
+**Resultados:** 133 tests web (+12) y 47 de servidor (nuevos; ahora `pnpm --filter @agropoly/server test`) en verde; typecheck/lint limpios; e2e 10/10; precache 6721.67 KiB (+9.6 KiB). Prueba real con servidor local y dos navegadores (móvil 393×727): crear con 60 s + solo reacciones, abrir enlace en minúsculas → lobby con código, unirse, iniciar, cuenta regresiva 60→58 s, reacción visible al otro jugador, recarga con regreso automático, piloto al vencer el plazo con aviso a ambos, corte de red con 📵 y recuperación; sin errores de página.
+**Pendiente:** probar en celulares reales con datos móviles (cortes verdaderos); el botón de revancha está cubierto por pruebas del servidor pero no lo recorrí en pantalla (requiere terminar una partida en vivo).
+**Pendiente BFA**: confirmar si se permiten reacciones y enlaces en salas con menores, y si "Solo reacciones" debería ser el valor por defecto para escuelas.
 
 ---
 

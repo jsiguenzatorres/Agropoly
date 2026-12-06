@@ -111,6 +111,10 @@ export function VictoryScreen({ mode }: { mode: 'solo' | 'multi' }) {
   const multiGame    = useMultiplayerStore(s => s.game)
   const multiPending = useMultiplayerStore(s => s.pending)
   const multiDisc    = useMultiplayerStore(s => s.disconnect)
+  const rematch      = useMultiplayerStore(s => s.rematch)
+  const rematchVotes = useMultiplayerStore(s => s.rematchVotes)
+  const absentIds    = useMultiplayerStore(s => s.absentIds)
+  const isSpectator  = useMultiplayerStore(s => s.isSpectator)
 
   const game    = mode === 'multi' ? multiGame    : soloGame
   const pending = mode === 'multi' ? multiPending : soloPending
@@ -384,6 +388,22 @@ export function VictoryScreen({ mode }: { mode: 'solo' | 'multi' }) {
               🔄 Nueva partida
             </button>
           </div>
+          {mode === 'multi' && !isSpectator && (() => {
+            const meVoted = rematchVotes.includes(myId)
+            const here = (multiGame?.players ?? []).filter(p => !absentIds.includes(p.id))
+            const voted = here.filter(p => rematchVotes.includes(p.id)).length
+            return (
+              <button
+                onClick={rematch}
+                disabled={meVoted || here.length < 2}
+                data-testid="rematch-btn"
+                className="btn-gold"
+                style={{ width: '100%', marginTop: '10px' }}
+              >
+                {meVoted ? `✋ Esperando revancha… ${voted}/${here.length}` : `⚔️ Revancha con la misma sala (${voted}/${here.length})`}
+              </button>
+            )
+          })()}
 
           {/* Brand footer */}
           <div style={{

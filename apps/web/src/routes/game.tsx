@@ -11,6 +11,7 @@ import { QuizModal } from '../components/ui/QuizModal'
 import { TradeIncomingModal, TradeWaitingModal } from '../components/ui/TradeModal'
 import { AchievementToast } from '../components/ui/AchievementToast'
 import { ChatPanel } from '../components/ui/ChatPanel'
+import { ReconnectBanner, AutopilotNote } from '../components/ui/MultiStatus'
 import { ToastStack } from '../components/ui/ToastStack'
 import { LogPanel } from '../components/ui/LogPanel'
 import { LightningFlash } from '../components/ui/LightningFlash'
@@ -159,6 +160,8 @@ export function Component() {
         <ActiveQuizModal />
         {mode === 'multi' && <ActiveTradeModal />}
         {mode === 'multi' && <ChatPanel />}
+        {mode === 'multi' && <ReconnectBanner />}
+        {mode === 'multi' && <AutopilotNote />}
         <AchievementToast />
         <ToastStack />
         <LogPanel />

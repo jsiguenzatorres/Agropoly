@@ -1,6 +1,8 @@
 import { Client, Room } from 'colyseus.js'
+import { isRoomCode, normalizeRoomCode, type ChatMode } from './mp-logic'
 
 const SERVER_URL = import.meta.env.VITE_COLYSEUS_URL ?? 'ws://localhost:2567'
+const ROOM_NAME = 'game_room'
 
 let _client: Client | null = null
 export function colyseusClient(): Client {
@@ -13,12 +15,44 @@ export interface RoomJoinOptions {
   tokenId: string
   educationalMode?: boolean
   spectator?: boolean
+  /** Solo al crear la sala: 0 = sin límite; si no, 30–180 s. */
+  turnSeconds?: number
+  chatMode?: ChatMode
 }
 
 export async function createRoom(opts: RoomJoinOptions): Promise<Room> {
-  return await colyseusClient().create('game_room', opts)
+  return await colyseusClient().create(ROOM_NAME, opts)
 }
 
 export async function joinRoomById(roomId: string, opts: RoomJoinOptions): Promise<Room> {
   return await colyseusClient().joinById(roomId, opts)
+}
+
+/** Une por código corto (K7P2); si lo escrito no parece código, lo trata como id de sala. */
+export async function joinRoomByCode(ref: string, opts: RoomJoinOptions): Promise<Room> {
+  const code = normalizeRoomCode(ref)
+  if (!isRoomCode(code)) return joinRoomById(ref.trim(), opts)
+  const rooms = await colyseusClient().getAvailableRooms(ROOM_NAME)
+  const found = rooms.find(r => (r.metadata as { code?: string } | undefined)?.code === code)
+  if (!found) throw new Error('No encontramos esa sala. Revisa el código.')
+  return joinRoomById(found.roomId, opts)
+}
+
+// ── Reconexión ───────────────────────────────────────────────────────────────
+// sessionStorage (no localStorage): sobrevive a recargar la pestaña, no a cerrarla.
+
+const TOKEN_KEY = 'agropoly:mp-reconnect'
+
+export function saveReconnectToken(room: Room): void {
+  try { sessionStorage.setItem(TOKEN_KEY, room.reconnectionToken) } catch { /* modo privado */ }
+}
+export function readReconnectToken(): string | null {
+  try { return sessionStorage.getItem(TOKEN_KEY) } catch { return null }
+}
+export function clearReconnectToken(): void {
+  try { sessionStorage.removeItem(TOKEN_KEY) } catch { /* nada */ }
+}
+
+export async function reconnectRoom(token: string): Promise<Room> {
+  return await colyseusClient().reconnect(token)
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useGameStore } from '../../store/gameStore'
 import { useMultiplayerStore } from '../../store/multiplayerStore'
+import { TurnTimerChip } from './MultiStatus'
 import { useGameSource } from '../../store/useGameSource'
 import { sfx } from '../../lib/sfx'
 import { DIALOGUES } from '../../lib/mascot-dialogues'
@@ -86,6 +87,7 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
   // Mascot/EduTip state lives only in the local gameStore — both modes use it
   const showMascot = useGameStore(s => s.showMascot)
   const showEduTip = useGameStore(s => s.showEduTip)
+  const absentIds = useMultiplayerStore(s => s.absentIds)
 
   const player = game?.players[game?.currentPlayerIndex ?? 0] ?? null
   const locked = isMoving
@@ -461,6 +463,7 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
             )}
             <span className="text-bfa-cream/70 whitespace-nowrap">ƒ<AnimatedFomentos value={p.balance} /></span>
             {p.jailed && <span title="En Emergencia">🔒</span>}
+            {mode === 'multi' && absentIds.includes(p.id) && <span title="Sin conexión: el piloto juega por él" data-testid="absent-badge">📵</span>}
           </div>
         )})}
       </div>
@@ -552,6 +555,7 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
         <p className="text-bfa-cream/60 text-xs font-mono tracking-wider">
           {player.isAI ? '🤖' : '👤'} {player.name} · ƒ<AnimatedFomentos value={player.balance} />
         </p>
+        {mode === 'multi' && <TurnTimerChip />}
 
         {/* Animation indicator */}
         {locked && (
