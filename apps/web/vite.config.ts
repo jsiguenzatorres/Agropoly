@@ -26,7 +26,9 @@ export default defineConfig({
       },
       workbox: {
         // Precache app shell + Three.js (large bundle worth caching)
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
+        // El bloque 3D del juego pesa ~2.2 MB; el límite por defecto es 2 MB
+        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         // Don't try to cache the WebSocket / Colyseus endpoints
         navigateFallbackDenylist: [/^\/colyseus/, /^\/api/],
         runtimeCaching: [

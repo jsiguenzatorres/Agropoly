@@ -1,11 +1,10 @@
-import type { BoardSpace, Player, BuildingResult, RentCalculation } from './types'
-import { GROUP_SIZES, HOTEL_LEVEL } from './board'
+import type { BoardSpace, Player, BuildingResult } from './types'
+import { HOTEL_LEVEL } from './board'
 
-export function calcRent(space: BoardSpace, board: BoardSpace[], players: Player[]): number {
+export function calcRent(space: BoardSpace, board: BoardSpace[], _players: Player[]): number {
   if (!space.ownerId || space.mortgaged) return 0
 
   if (space.type === 'utility') {
-    const ownerUtilities = board.filter(s => s.type === 'utility' && s.ownerId === space.ownerId).length
     return 0  // caller must multiply by dice roll: × 4 (1 utility) or × 10 (both)
   }
 

@@ -8,7 +8,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import gsap from 'gsap'
 import type { Player } from '@agropoly/game-engine'
 import { mascotForToken } from '../../lib/mascot-dialogues'
-import { aspirationFor, TOKEN_EMOJI, TOKEN_NICKNAME } from '../../lib/intro-script'
+import { aspirationFor, TOKEN_NICKNAME } from '../../lib/intro-script'
+import { TokenIcon } from './TokenIcon'
 import { sfx } from '../../lib/sfx'
 import { speak, hasSpanishVoice, stopSpeech } from '../../lib/speech'
 import { BillStack } from './BillFomento'
@@ -299,7 +300,7 @@ function PlayerScene({ scene }: { scene: Extract<Scene, { kind: 'player' }> }) {
         animation: 'intro-slide-in 0.7s cubic-bezier(0.34,1.56,0.64,1) both',
         filter: 'drop-shadow(0 8px 20px rgba(0,0,0,0.4))',
       }}>
-        {TOKEN_EMOJI[player.tokenId]}
+        <TokenIcon id={player.tokenId} size={150} hop />
       </div>
       <div>
         <p style={{

@@ -1,6 +1,6 @@
 export type GamePhase = 'setup' | 'roll' | 'action' | 'end'
 export type Difficulty = 'easy' | 'hard' | 'expert'
-export type TokenId = 'maiz' | 'cafe' | 'vaca' | 'tractor' | 'milpa' | 'pez'
+export type TokenId = 'maiz' | 'cafe' | 'vaca' | 'tractor' | 'milpa' | 'pez' | 'verduras' | 'cerdo' | 'ternero' | 'ternera'
 export type MascotId = 'don_fomento' | 'maicita' | 'don_cafe' | 'la_canche' | 'la_vaquita' | 'la_tormenta'
 export type Emotion = 'neutral' | 'happy' | 'sad' | 'excited' | 'dramatic' | 'concerned'
 

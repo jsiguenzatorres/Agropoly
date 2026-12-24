@@ -1,3 +1,4 @@
+import { TokenIcon, type Mood } from '../ui/TokenIcon'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls, Environment, Text, Html } from '@react-three/drei'
 import { EffectComposer, Bloom, Vignette, SMAA } from '@react-three/postprocessing'
@@ -13,6 +14,7 @@ import { sfx } from '../../lib/sfx'
 import { getTileTexture } from '../../lib/tile-texture'
 import { getCenterMapTexture } from '../../lib/es-map-texture'
 import { useInspectorStore } from '../../store/inspectorStore'
+import { useTravelStore } from '../../store/travelStore'
 
 // ─── Colors ───────────────────────────────────────────────────────────────────
 
@@ -28,6 +30,7 @@ const SPACE_COLOR: Record<string, string> = {
 const TOKEN_COLOR: Record<string, string> = {
   maiz: '#F5C518', cafe: '#7B4A2D', vaca: '#EEEEEE',
   tractor: '#2E8B4A', milpa: '#80C070', pez: '#009FDF',
+  verduras: '#E8473B', cerdo: '#F48FA8', ternero: '#F28C1B', ternera: '#1D3F7E',
 }
 
 // ─── Tile ─────────────────────────────────────────────────────────────────────
@@ -169,8 +172,18 @@ function Buildings({ id }: { id: number }) {
 
 // Per-token mascot emoji shown on a billboard above each piece so the player
 // can identify their mascot at a glance from any camera angle.
-const TOKEN_MASCOT_EMOJI: Record<string, string> = {
-  maiz: '🌽', cafe: '☕', vaca: '🐄', tractor: '🚜', milpa: '🌿', pez: '🐟',
+
+// La ficha reacciona a su saldo: celebra al cobrar y se entristece al pagar.
+function BadgeIcon({ id, balance, active }: { id: string; balance: number; active: boolean }) {
+  const prev = useRef(balance)
+  const [mood, setMood] = useState<Mood | null>(null)
+  useEffect(() => {
+    if (balance !== prev.current) setMood(balance > prev.current ? 'party' : 'sad')
+    prev.current = balance
+    const t = setTimeout(() => setMood(null), 2700)
+    return () => clearTimeout(t)
+  }, [balance])
+  return <TokenIcon id={id} mood={mood ?? (active ? 'turn' : 'wait')} />
 }
 
 // ─── Token shapes per tokenId ──────────────────────────────────────────────
@@ -246,6 +259,38 @@ function TokenShape({ tokenId, color }: { tokenId: string; color: string }) {
           <mesh position={[0, -0.18, 0]}>
             <cylinderGeometry args={[0.04, 0.04, 0.08, 6]} />
             <meshStandardMaterial color="#5D8A3C" roughness={0.6} />
+          </mesh>
+        </group>
+      )
+    case 'verduras':
+      return (
+        <group>
+          <mesh>
+            <sphereGeometry args={[0.13, 10, 10]} />
+            <meshStandardMaterial color={color} roughness={0.3} emissive={color} emissiveIntensity={0.15} />
+          </mesh>
+          <mesh position={[0, 0.16, 0]}>
+            <coneGeometry args={[0.07, 0.08, 6]} />
+            <meshStandardMaterial color="#3FA34D" />
+          </mesh>
+        </group>
+      )
+    case 'cerdo':
+      return (
+        <group>
+          <mesh>
+            <sphereGeometry args={[0.14, 10, 10]} />
+            <meshStandardMaterial color={color} roughness={0.4} />
+          </mesh>
+          {[-0.08, 0.08].map(x => (
+            <mesh key={x} position={[x, 0.15, 0]}>
+              <coneGeometry args={[0.045, 0.09, 6]} />
+              <meshStandardMaterial color={color} />
+            </mesh>
+          ))}
+          <mesh position={[0, -0.02, 0.13]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.055, 0.055, 0.05, 10]} />
+            <meshStandardMaterial color="#E06C8A" />
           </mesh>
         </group>
       )
@@ -347,7 +392,7 @@ function AnimatedPlayerToken({ playerIndex }: { playerIndex: number }) {
     if (!groupRef.current || !player) return
 
     // Step animation
-    if (stepQueue.current.length > 0) {
+    if (stepQueue.current.length > 0 && !useTravelStore.getState().active) {
       stepTimer.current += delta
       if (stepTimer.current >= STEP_INTERVAL) {
         stepTimer.current -= STEP_INTERVAL
@@ -421,7 +466,7 @@ function AnimatedPlayerToken({ playerIndex }: { playerIndex: number }) {
           }}
           title={player.name + (isActive ? ' · turno' : '')}
         >
-          {TOKEN_MASCOT_EMOJI[player.tokenId] ?? '🌱'}
+          <BadgeIcon id={player.tokenId} balance={player.balance} active={isActive} />
         </div>
       </Html>
       {/* Active glow ring */}

@@ -27,6 +27,10 @@ export const TOKEN_MASCOT: Record<string, MascotId> = {
   tractor: 'don_fomento',
   milpa:   'la_canche',
   pez:     'la_tormenta',
+  verduras: 'la_canche',
+  cerdo:   'maicita',
+  ternero: 'don_fomento',
+  ternera: 'maicita',
 }
 
 export function mascotForToken(tokenId: string): MascotId {

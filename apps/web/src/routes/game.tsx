@@ -23,6 +23,7 @@ import { Celebrations } from '../components/ui/Celebrations'
 import { ClimateDieRoll } from '../components/ui/ClimateDieRoll'
 import { StoryIntro } from '../components/ui/StoryIntro'
 import { DiceRoll3D } from '../components/ui/DiceRoll3D'
+import { TravelCinematic } from '../components/ui/TravelCinematic'
 
 const GameScene = lazy(() => import('../components/three/GameScene'))
 
@@ -156,6 +157,7 @@ export function Component() {
             onDone={() => setActiveRoll(null)}
           />
         )}
+        <TravelCinematic />
         <VictoryScreen mode={mode} />
       </div>
     </GameModeProvider>

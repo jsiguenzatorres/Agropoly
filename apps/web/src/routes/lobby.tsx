@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { tokens, type TokenId } from '../lib/design-tokens'
+import { type TokenId } from '../lib/design-tokens'
+import { TokenIcon } from '../components/ui/TokenIcon'
 import { useGameStore, type PlayerSetup } from '../store/gameStore'
 import { useMultiplayerStore } from '../store/multiplayerStore'
 import { createRoom, joinRoomById } from '../lib/colyseus'
@@ -14,10 +15,14 @@ const TOKENS: { id: TokenId; label: string }[] = [
   { id: 'tractor', label: 'El Tractor' },
   { id: 'milpa',   label: 'La Milpa'   },
   { id: 'pez',     label: 'El Pez'     },
+  { id: 'verduras', label: 'Las Verduras' },
+  { id: 'cerdo',   label: 'El Cerdito' },
+  { id: 'ternero', label: 'El Ternerito' },
+  { id: 'ternera', label: 'La Ternerita' },
 ]
 
 const AI_NAMES = ['Don Fomento', 'Maicita', 'Don Café', 'La Canche', 'La Tormenta']
-const AI_TOKENS: TokenId[] = ['cafe', 'vaca', 'tractor', 'milpa', 'pez']
+const AI_TOKENS: TokenId[] = ['cafe', 'vaca', 'tractor', 'milpa', 'pez', 'verduras', 'cerdo', 'ternero', 'ternera']
 
 type Mode = 'solo' | 'multi'
 
@@ -137,7 +142,7 @@ export function Component() {
         {/* Token */}
         <div className="flex flex-col gap-2">
           <label className="text-xs font-mono tracking-widest text-bfa-cream/50 uppercase">Tu token</label>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-4 gap-2">
             {TOKENS.map(t => (
               <button
                 key={t.id}
@@ -148,7 +153,7 @@ export function Component() {
                     : 'border-white/10 bg-white/3 hover:border-white/20'
                 }`}
               >
-                <span className="text-2xl">{tokens.color.token[t.id].emoji}</span>
+                <TokenIcon id={t.id} size={44} hop={token === t.id} />
                 <span className="text-[10px] text-bfa-cream/60">{t.label}</span>
               </button>
             ))}

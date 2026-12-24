@@ -74,6 +74,8 @@ const REASON_LABEL: Record<string, string> = {
 const TOKEN_LABEL: Record<string, string> = {
   maiz: '🌽 Mazorca', cafe: '☕ Café', vaca: '🐄 Vaca',
   tractor: '🚜 Tractor', milpa: '🌿 Milpa', pez: '🐟 Pez',
+  verduras: '🫑 Verduras', cerdo: '🐷 Cerdo',
+  ternero: '🐮 Ternerito', ternera: '🐮 Ternerita',
 }
 
 export function Component() {

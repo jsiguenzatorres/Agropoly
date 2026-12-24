@@ -5,7 +5,7 @@ const app = new Hono()
 // POST /api/voice/generate
 // Body: { mascot: string, text: string, emotion: string }
 app.post('/generate', async c => {
-  const { mascot, text, emotion = 'neutral' } = await c.req.json()
+  const { mascot, text } = await c.req.json()
 
   if (!mascot || !text) {
     return c.json({ error: 'mascot and text are required' }, 400)
