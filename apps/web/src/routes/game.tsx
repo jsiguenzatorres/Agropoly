@@ -30,6 +30,7 @@ import { startFpsProbe } from '../lib/fps-probe'
 import { setMeasuredLow } from '../lib/device-tier'
 import { track } from '../lib/analytics'
 import { prefetchVoices } from '../lib/voice-player'
+import { TravelCinematic } from '../components/ui/TravelCinematic'
 
 const GameScene = lazy(() => import('../components/three/GameScene'))
 
@@ -187,6 +188,7 @@ export function Component() {
             onDone={() => setActiveRoll(null)}
           />
         )}
+        <TravelCinematic />
         <VictoryScreen mode={mode} />
       </div>
     </GameModeProvider>

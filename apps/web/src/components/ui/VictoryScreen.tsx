@@ -1,3 +1,4 @@
+import { TokenIcon } from './TokenIcon'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getNetWorth, HOTEL_LEVEL } from '@agropoly/game-engine'
@@ -15,9 +16,6 @@ import { playHaptic } from '../../lib/haptics'
 import { currentFx } from '../../lib/fx-settings'
 import { scaledCount } from '../../lib/fx-math'
 
-const TOKEN_EMOJI: Record<string, string> = {
-  maiz: '🌽', cafe: '☕', vaca: '🐄', tractor: '🚜', milpa: '🌿', pez: '🐟',
-}
 
 const CONFETTI_EMOJIS = ['🌽', '🪙', '🌾', '⭐', '🏆', '💰', '☕', '🌿']
 
@@ -279,7 +277,7 @@ export function VictoryScreen({ mode }: { mode: 'solo' | 'multi' }) {
               color: '#F5C518', fontSize: '32px', fontWeight: 800,
               margin: 0, textShadow: '0 0 24px rgba(245,197,24,0.3)',
             }}>
-              {TOKEN_EMOJI[winner.player.tokenId] ?? '🎲'} {winner.player.name}
+              <TokenIcon id={winner.player.tokenId} size={56} mood="party" /> {winner.player.name}
             </h2>
             <p style={{ color: 'rgba(245,232,200,0.7)', fontSize: '13px', margin: '6px 0 0' }}>
               Patrimonio final: <span style={{ color: '#F5C518', fontWeight: 700 }}>ƒ{winner.netWorth.toLocaleString()}</span>
@@ -319,7 +317,7 @@ export function VictoryScreen({ mode }: { mode: 'solo' | 'multi' }) {
                     color: '#F5C518', fontWeight: 700, fontSize: '14px', margin: 0,
                     textDecoration: s.player.bankrupt ? 'line-through' : 'none',
                   }}>
-                    {TOKEN_EMOJI[s.player.tokenId] ?? '·'} {s.player.name}
+                    <TokenIcon id={s.player.tokenId} size={22} mood={s.isWinner ? 'party' : 'sad'} /> {s.player.name}
                   </p>
                   <p style={{
                     color: 'rgba(245,232,200,0.5)', fontSize: '11px',

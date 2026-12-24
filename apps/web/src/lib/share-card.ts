@@ -6,6 +6,7 @@
 
 export const TOKEN_EMOJI: Record<string, string> = {
   maiz: '🌽', cafe: '☕', vaca: '🐄', tractor: '🚜', milpa: '🌿', pez: '🐟',
+  verduras: '🫑', cerdo: '🐷', ternero: '🐮', ternera: '🐮',
 }
 
 export interface SharePlayer {

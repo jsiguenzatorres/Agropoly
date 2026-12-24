@@ -125,6 +125,10 @@ export function tokenIdle(tokenId: string, t: number): TokenIdle {
     case 'tractor': return { rotZ: Math.sin(t * 26) * 0.012, rotY: 0, scaleY: 1, tail: 0 }
     case 'milpa':   return { rotZ: Math.sin(t * 1.9) * 0.1, rotY: 0, scaleY: 1, tail: 0 }
     case 'pez':     return { rotZ: Math.sin(t * 1.3) * 0.05, rotY: Math.sin(t * 0.9) * 0.2, scaleY: 1, tail: Math.sin(t * 8) * 0.5 }
+    case 'verduras': return { rotZ: Math.sin(t * 1.7) * 0.06, rotY: 0, scaleY: 1 + Math.sin(t * 3.1) * 0.05, tail: 0 }
+    case 'cerdo':    return { rotZ: Math.sin(t * 2.6) * 0.06, rotY: Math.sin(t * 0.8) * 0.2, scaleY: 1, tail: 0 }
+    case 'ternero':  return { rotZ: 0, rotY: Math.sin(t * 0.9) * 0.22, scaleY: 1 + Math.sin(t * 2.8) * 0.05, tail: 0 }
+    case 'ternera':  return { rotZ: Math.sin(t * 1.5) * 0.07, rotY: Math.sin(t * 0.6) * 0.18, scaleY: 1, tail: 0 }
     default:        return { rotZ: 0, rotY: 0, scaleY: 1, tail: 0 }
   }
 }

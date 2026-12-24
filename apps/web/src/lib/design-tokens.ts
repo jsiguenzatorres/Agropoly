@@ -35,6 +35,10 @@ export const tokens = {
       tractor: { hex: '#F7941D', glow: 'rgba(247,148,29,0.6)',   emoji: '🚜' },
       milpa:   { hex: '#4CAF70', glow: 'rgba(76,175,112,0.6)',   emoji: '🌿' },
       pez:     { hex: '#6B9FE4', glow: 'rgba(107,159,228,0.6)',  emoji: '🐟' },
+      verduras:{ hex: '#E8473B', glow: 'rgba(232,71,59,0.6)',    emoji: '🫑' },
+      ternero: { hex: '#F28C1B', glow: 'rgba(242,140,27,0.6)',   emoji: '🐮' },
+      ternera: { hex: '#1D3F7E', glow: 'rgba(29,63,126,0.6)',    emoji: '🐮' },
+      cerdo:   { hex: '#F48FA8', glow: 'rgba(244,143,168,0.6)',  emoji: '🐷' },
     } as const,
     state: {
       success: '#4CAF70',

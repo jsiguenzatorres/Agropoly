@@ -90,7 +90,7 @@ describe('clima por zona (4.4)', () => {
 })
 
 describe('fichas con vida propia (4.2)', () => {
-  const ids = ['maiz', 'cafe', 'vaca', 'tractor', 'milpa', 'pez']
+  const ids = ['maiz', 'cafe', 'vaca', 'tractor', 'milpa', 'pez', 'verduras', 'cerdo', 'ternero', 'ternera']
   it('cada ficha se mueve y se mantiene en rangos pequeños', () => {
     for (const id of ids) {
       let moved = false

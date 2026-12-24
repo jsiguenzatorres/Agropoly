@@ -5,7 +5,7 @@
 import type { TokenId } from '@agropoly/game-engine'
 
 export const TOKEN_EMOJI: Record<TokenId, string> = {
-  maiz: '🌽', cafe: '☕', vaca: '🐄', tractor: '🚜', milpa: '🌿', pez: '🐟',
+  maiz: '🌽', cafe: '☕', vaca: '🐄', tractor: '🚜', milpa: '🌿', pez: '🐟', verduras: '🫑', cerdo: '🐷', ternero: '🐮', ternera: '🐮',
 }
 
 export const TOKEN_NICKNAME: Record<TokenId, string> = {
@@ -15,6 +15,10 @@ export const TOKEN_NICKNAME: Record<TokenId, string> = {
   tractor: 'El Tractor',
   milpa:   'La Milpa',
   pez:     'El Pez',
+  verduras: 'Las Verduras',
+  cerdo:    'El Cerdito',
+  ternero:  'El Ternerito',
+  ternera:  'La Ternerita',
 }
 
 // Aspirations — 2 variants per token, randomly chosen on each intro.
@@ -42,6 +46,22 @@ const ASPIRATIONS: Record<TokenId, string[]> = {
   pez: [
     '"Voy a navegar entre tormentas y arcoíris. ¡Que llueva oro!"',
     '"El BFA me respalda. Los riesgos no me asustan."',
+  ],
+  verduras: [
+    '"De mi huerta a todo el país. ¡Cosecha fresca!"',
+    '"Con crédito BFA, mi hortaliza va a crecer."',
+  ],
+  cerdo: [
+    '"Ahorro a ahorro, mi alcancía se va a llenar."',
+    '"Voy a engordar mi patrimonio. ¡Oink!"',
+  ],
+  ternero: [
+    '"Con mi cuenta Fomentito empiezo a ahorrar desde hoy."',
+    '"Poquito a poquito, mi ahorro va a crecer."',
+  ],
+  ternera: [
+    '"Quien ahorra de pequeña, cosecha de grande."',
+    '"Voy a cuidar cada fomento y a invertirlo bien."',
   ],
 }
 
