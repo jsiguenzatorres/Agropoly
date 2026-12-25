@@ -14,21 +14,17 @@
   "dependencies": {
     "@agropoly/game-engine": "workspace:*",
     "@agropoly/shared-types": "workspace:*",
-    "@anthropic-ai/sdk": "^0.32.1",
-    "@colyseus/monitor": "^0.15.0",
+    "@colyseus/core": "^0.15.57",
     "@colyseus/schema": "^2.0.37",
-    "@hono/node-server": "^1.13.0",
+    "@colyseus/ws-transport": "^0.15.3",
+    "@hono/node-server": "^1.19.18",
     "@sentry/node": "^10.62.0",
-    "@supabase/supabase-js": "^2.46.1",
     "better-sqlite3": "^12.11.1",
-    "bullmq": "^5.28.2",
-    "colyseus": "^0.15.0",
     "drizzle-orm": "^0.45.2",
-    "elevenlabs": "^1.8.0",
-    "hono": "^4.6.5",
+    "hono": "^4.13.26",
     "ioredis": "^5.4.1",
     "tsx": "^4.19.0",
-    "zod": "^4.4.3"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.13",

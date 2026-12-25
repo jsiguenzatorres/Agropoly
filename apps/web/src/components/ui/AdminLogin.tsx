@@ -1,7 +1,13 @@
 // Entrada del equipo BFA, para el editor de historias y el panel de datos.
 
 import { useState } from 'react'
-import { adminLogin } from '../../lib/historias-api'
+import { adminLogin, type LoginResult } from '../../lib/historias-api'
+
+const FAILURES: Record<Exclude<LoginResult, 'ok'>, string> = {
+  wrong: 'Contraseña incorrecta',
+  wait:  'Demasiados intentos. Esperá 15 minutos.',
+  off:   'El panel está desactivado: falta definir la contraseña en el servidor.',
+}
 
 export function AdminLogin({ intro, onSuccess }: { intro: string; onSuccess: () => void }) {
   const [password, setPassword] = useState('')
@@ -13,8 +19,9 @@ export function AdminLogin({ intro, onSuccess }: { intro: string; onSuccess: () 
     setBusy(true)
     setError(null)
     try {
-      if (await adminLogin(password)) onSuccess()
-      else setError('Contraseña incorrecta')
+      const result = await adminLogin(password)
+      if (result === 'ok') onSuccess()
+      else setError(FAILURES[result])
     } catch {
       setError('No se pudo conectar con el servidor')
     } finally {
@@ -38,8 +45,8 @@ export function AdminLogin({ intro, onSuccess }: { intro: string; onSuccess: () 
         {busy ? 'Verificando…' : 'Ingresar'}
       </button>
       <p className="text-bfa-cream/30 text-[10px] mt-4 font-mono text-center">
-        Es la variable <code className="text-bfa-gold-500/70">ADMIN_PASSWORD</code> del servidor. Si no está
-        definida, el servidor muestra una temporal en su consola al arrancar.
+        Es la variable <code className="text-bfa-gold-500/70">ADMIN_PASSWORD</code> del servidor. En la
+        versión de red interna, si no está definida, la ventana del servidor muestra una temporal.
       </p>
     </form>
   )

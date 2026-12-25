@@ -14,8 +14,8 @@ const CARDS = new Map<string, Card>([...COSECHA_DECK, ...RIESGO_DECK].map(c => [
 const numbers = (list: ArraySchema<number>) =>
   Array.from(list).filter((n): n is number => typeof n === 'number')
 const strings = (list: ArraySchema<string>) => Array.from(list) as string[]
-const cards = (ids: ArraySchema<string>) =>
-  strings(ids).map(id => CARDS.get(id)).filter((c): c is Card => !!c)
+const cards = (ids: string[]) =>
+  ids.map(id => CARDS.get(id)).filter((c): c is Card => !!c)
 
 export function readMatch(s: GameStateSchema): Match {
   const dice = s.lastDice, auction = s.auction, card = s.pendingCard
@@ -89,8 +89,8 @@ export function writeMatch(s: GameStateSchema, { game, ...m }: Match): void {
     t.buildings = space.buildings ?? 0
     t.mortgaged = space.mortgaged ?? false
   })
-  sync(s.cosechaDeckIds, game.cosechaDeck.map(c => c.id))
-  sync(s.riesgoDeckIds, game.riesgoDeck.map(c => c.id))
+  s.cosechaDeckIds = game.cosechaDeck.map(c => c.id)
+  s.riesgoDeckIds = game.riesgoDeck.map(c => c.id)
   s.currentPlayerIndex = game.currentPlayerIndex
   s.turnCount = game.turnCount
   s.round = game.round ?? s.round

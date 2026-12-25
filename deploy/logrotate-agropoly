@@ -1,0 +1,12 @@
+# /etc/logrotate.d/agropoly — solo los registros de esta app, para que no crezcan sin fin.
+/home/deploy/.pm2/logs/agropoly-*.log {
+    su deploy deploy
+    daily
+    rotate 14
+    maxsize 10M
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+}

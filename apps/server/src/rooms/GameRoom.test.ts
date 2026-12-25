@@ -33,8 +33,9 @@ describe('GameRoom · opciones y código', () => {
     const r = makeRoom()
     expect(r.state.turnSeconds).toBe(0)
     expect(r.state.chatMode).toBe('free')
-    expect(r.state.roomCode).toMatch(/^[A-HJ-NP-Z2-9]{4}$/)
-    expect(r.listing.metadata.code).toBe(r.state.roomCode)
+    expect(r.state.roomCode).toMatch(/^[A-HJ-NP-Z2-9]{6}$/)
+    expect(r.listing.private).toBe(true)                       // no aparece en ningún listado
+    expect(GameRoom.roomIdByCode(r.state.roomCode)).toBe('TESTROOM')
   })
   it('lee y acota las opciones de creación', () => {
     const r = makeRoom({ turnSeconds: 5, chatMode: 'reactions' })
@@ -301,7 +302,7 @@ describe('GameRoom · arreglos de la revisión', () => {
 
   it('con el mazo agotado se vuelve a barajar', () => {
     const r = makeRoom(); const [a] = startGame(r)
-    r.state.cosechaDeckIds.clear()
+    r.state.cosechaDeckIds = []
     r.state.pending = 'cosecha'
     send(r, a, 'draw_card')
     expect(r.state.pending).toBe('apply_card')

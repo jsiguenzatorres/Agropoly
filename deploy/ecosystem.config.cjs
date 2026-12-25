@@ -18,6 +18,7 @@ module.exports = {
       PORT: 3040,
       WEB_DIST: '../web/dist',
       DB_PATH: path.resolve(root, '../agropoly-data/agropoly.db'),   // fuera del código
+      ADMIN_TEMP_PASSWORD: '0',   // sin ADMIN_PASSWORD el panel queda apagado (no se imprime ninguna)
     },
   }],
 }

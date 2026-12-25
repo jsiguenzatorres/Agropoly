@@ -1,6 +1,31 @@
 // Lógica pura de la sala multijugador (Fase 5 · Bloque 6): sin Colyseus, se prueba en node.
 // La sala (GameRoom) solo orquesta; las decisiones de "qué hacer" viven aquí.
 
+import { randomInt } from 'node:crypto'
+import { TOKEN_IDS, type TokenId } from '@agropoly/game-engine'
+
+// ─── Cupos y datos que manda el cliente ──────────────────────────────────────
+
+export const MAX_PLAYERS = 6
+export const MAX_SPECTATORS = 6
+
+/** Lo que llega del cliente puede ser cualquier cosa: solo pasa texto corto y sin controles. */
+export function parsePlayerName(v: unknown): string {
+  if (typeof v !== 'string') return 'Jugador'
+  // eslint-disable-next-line no-control-regex
+  return v.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 20) || 'Jugador'
+}
+
+export function parseTokenId(v: unknown): TokenId {
+  return (TOKEN_IDS as readonly unknown[]).includes(v) ? (v as TokenId) : 'maiz'
+}
+
+/** Monto de un intercambio: sin definir vale 0; lo que no sea un número se rechaza (null). */
+export function parseMoney(v: unknown): number | null {
+  if (v === undefined || v === null) return 0
+  return typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : null
+}
+
 // ─── Reacciones: lista cerrada (6.3) ─────────────────────────────────────────
 
 /** Única lista de reacciones permitida: más segura para menores que el texto libre. */
@@ -55,6 +80,8 @@ export function parseTurnLimit(v: unknown): number {
 export const AUTO_DELAY_MS = 1500
 /** Tiempo máximo para responder un intercambio cuando hay temporizador. */
 export const TRADE_SECONDS = 45
+/** Sin temporizador hay más calma, pero una oferta sin respuesta no puede trabar la sala. */
+export const TRADE_SECONDS_NO_TIMER = 90
 
 // ─── Piloto automático seguro (6.1 / 6.2) ────────────────────────────────────
 
@@ -126,8 +153,8 @@ export function planTradeResponse(i: {
   now: number; since: number; responderConnected: boolean; turnSeconds: number
 }): AutoAction | null {
   if (!i.responderConnected) return i.now - i.since >= AUTO_DELAY_MS ? 'reject_trade' : null
-  if (i.turnSeconds > 0 && i.now - i.since >= Math.min(i.turnSeconds, TRADE_SECONDS) * 1000) return 'reject_trade'
-  return null
+  const seconds = i.turnSeconds > 0 ? Math.min(i.turnSeconds, TRADE_SECONDS) : TRADE_SECONDS_NO_TIMER
+  return i.now - i.since >= seconds * 1000 ? 'reject_trade' : null
 }
 
 /** Clave de la etapa actual: cambia cuando alguien avanza el juego, y entonces se reinicia el plazo. */
@@ -151,9 +178,9 @@ export const RECONNECT_SECONDS = 120
 
 // Sin O, I, 0, 1 para no confundirlos al dictar el código por teléfono.
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-export const ROOM_CODE_LENGTH = 4
+export const ROOM_CODE_LENGTH = 6
 
-export function generateRoomCode(rng: () => number = Math.random): string {
+export function generateRoomCode(rng: () => number = () => randomInt(1_000_000) / 1_000_000): string {
   let out = ''
   for (let i = 0; i < ROOM_CODE_LENGTH; i++) {
     out += ROOM_CODE_ALPHABET[Math.floor(rng() * ROOM_CODE_ALPHABET.length)]

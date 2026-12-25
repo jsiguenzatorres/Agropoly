@@ -96,7 +96,8 @@ export class GameStateSchema extends Schema {
   @type([PlayerState])     players            = new ArraySchema<PlayerState>()
   @type([BoardSpaceState]) board              = new ArraySchema<BoardSpaceState>()
 
-  // Decks tracked as ordered arrays of card IDs (cards looked up on server from COSECHA_DECK/RIESGO_DECK)
-  @type(['string'])        cosechaDeckIds     = new ArraySchema<string>()
-  @type(['string'])        riesgoDeckIds      = new ArraySchema<string>()
+  // Orden de los mazos: SIN @type a propósito, se queda en el servidor para que nadie vea la
+  // próxima carta. Las cartas se buscan por id en COSECHA_DECK/RIESGO_DECK.
+  cosechaDeckIds: string[] = []
+  riesgoDeckIds:  string[] = []
 }

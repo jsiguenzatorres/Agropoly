@@ -76,7 +76,8 @@ VITE_SENTRY_DSN=
 ```
 
 > ⚠️ **Seguridad**: no hay contraseña por defecto. Si `ADMIN_PASSWORD` no está definida, el servidor
-> genera una temporal al arrancar y la muestra en su consola.
+> genera una temporal al arrancar y la muestra en su consola. Con `ADMIN_TEMP_PASSWORD=0` (así está
+> en el VPS) no genera ninguna y el panel queda desactivado.
 
 ---
 
@@ -145,7 +146,8 @@ entrega la web y las salas.
 
 URL: `/admin/historias`
 
-- **Sin contraseña por defecto**: si falta `ADMIN_PASSWORD`, la temporal aparece en la consola del servidor.
+- **Sin contraseña por defecto**: si falta `ADMIN_PASSWORD`, la temporal aparece en la consola del servidor (en el VPS no: el panel queda desactivado).
+- Tras 8 intentos fallidos desde una dirección, el ingreso se bloquea 15 minutos.
 - La misma contraseña abre el editor de historias y el panel de datos (`/dashboard`).
 - **Producción**: setear `ADMIN_PASSWORD` en el `.env` del server con un valor único conocido solo por el equipo BFA.
 - Sesión de 24h en cookie `httpOnly`.

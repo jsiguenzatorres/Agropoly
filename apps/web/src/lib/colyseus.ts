@@ -1,6 +1,6 @@
 import { Client, Room } from 'colyseus.js'
 import { isRoomCode, normalizeRoomCode, type ChatMode } from './mp-logic'
-import { WS_URL } from './server-url'
+import { API_BASE, WS_URL } from './server-url'
 
 const SERVER_URL = WS_URL
 const ROOM_NAME = 'game_room'
@@ -31,14 +31,16 @@ export async function joinRoomById(roomId: string, opts: RoomJoinOptions): Promi
   return await colyseusClient().joinById(roomId, opts)
 }
 
-/** Une por código corto (K7P2); si lo escrito no parece código, lo trata como id de sala. */
+/** Une por código corto (K7P2QX); si lo escrito no parece código, lo trata como id de sala. */
 export async function joinRoomByCode(ref: string, opts: RoomJoinOptions): Promise<Room> {
   const code = normalizeRoomCode(ref)
   if (!isRoomCode(code)) return joinRoomById(ref.trim(), opts)
-  const rooms = await colyseusClient().getAvailableRooms(ROOM_NAME)
-  const found = rooms.find(r => (r.metadata as { code?: string } | undefined)?.code === code)
-  if (!found) throw new Error('No encontramos esa sala. Revisa el código.')
-  return joinRoomById(found.roomId, opts)
+  // Las salas no se listan: se le pregunta al servidor por este código
+  const res = await fetch(`${API_BASE}/api/rooms/${code}`)
+  if (res.status === 429) throw new Error('Demasiados intentos. Esperá unos minutos.')
+  if (!res.ok) throw new Error('No encontramos esa sala. Revisa el código.')
+  const { roomId } = await res.json() as { roomId: string }
+  return joinRoomById(roomId, opts)
 }
 
 // ── Reconexión ───────────────────────────────────────────────────────────────

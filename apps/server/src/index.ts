@@ -2,9 +2,13 @@ import './lib/env'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { logger } from 'hono/logger'
+import { bodyLimit } from 'hono/body-limit'
 import { serve } from '@hono/node-server'
-import { Server } from 'colyseus'
+import { Server, matchMaker } from '@colyseus/core'
+import { WebSocketTransport } from '@colyseus/ws-transport'
 import type { Server as HttpServer } from 'http'
+import { createServer as createHttpsServer } from 'https'
+import { readFileSync } from 'fs'
 import { initSentry } from './lib/sentry'
 
 initSentry()
@@ -14,16 +18,30 @@ import leaderboardRoutes from './api/leaderboard'
 import sessionsRoutes    from './api/sessions'
 import analyticsRoutes   from './api/analytics'
 import historiasRoutes   from './api/historias'
+import roomsRoutes       from './api/rooms'
 import { GameRoom }      from './rooms/GameRoom'
 import { mountWeb }      from './lib/web-app'
+import { securityHeaders, guardMatchmaking } from './lib/http-guards'
+import { pruneData }     from './db'
 
 const app = new Hono()
+const PRODUCTION = process.env.NODE_ENV === 'production'
+// Otras direcciones que pueden llamar al servidor, además de la suya propia
+const WEB_URLS = process.env.WEB_URL ? [process.env.WEB_URL] : PRODUCTION ? [] : ['http://localhost:5173']
+const MAX_BODY = 64 * 1024
 
-app.use('*', logger())
+// En producción no se anota cada petición (Nginx ya lo hace): así nadie llena el disco
+if (!PRODUCTION) app.use('*', logger())
+app.use('*', securityHeaders)
 app.use('*', cors({
-  origin:      process.env.WEB_URL ?? 'http://localhost:5173',
+  origin:      WEB_URLS,
   credentials: true,  // required for admin cookies on cross-origin requests
 }))
+app.use('/api/*', bodyLimit({ maxSize: MAX_BODY, onError: c => c.json({ error: 'too large' }, 413) }))
+app.onError((err, c) => {
+  console.error('[http]', String(err.message).slice(0, 200))
+  return c.json({ error: 'internal error' }, 500)
+})
 
 app.get('/health', c => c.json({ status: 'ok', service: 'agropoly-server' }))
 
@@ -33,6 +51,7 @@ app.route('/api/leaderboard', leaderboardRoutes)
 app.route('/api/sessions',    sessionsRoutes)
 app.route('/api/analytics',   analyticsRoutes)
 app.route('/api/historias',   historiasRoutes)
+app.route('/api/rooms',       roomsRoutes)
 
 // Si la web está compilada, este mismo servidor la entrega (ver docs/DESPLIEGUE.md)
 const WEB_DIST = process.env.WEB_DIST ?? '../web/dist'
@@ -40,11 +59,23 @@ if (mountWeb(app, WEB_DIST)) console.log(`[web] Sirviendo la web desde ${WEB_DIS
 
 const PORT = Number(process.env.PORT ?? 2567)
 
+// Con certificado (red interna sin Nginx) se atiende por HTTPS y la contraseña viaja cifrada
+const { TLS_CERT, TLS_KEY } = process.env
+const tls = TLS_CERT && TLS_KEY
+  ? { createServer: createHttpsServer, serverOptions: { cert: readFileSync(TLS_CERT), key: readFileSync(TLS_KEY) } }
+  : {}
+
+pruneData()
+setInterval(() => pruneData(), 6 * 3600_000).unref()
+
 // Hono creates its own http.Server; Colyseus attaches WebSocket upgrades to it
 // HOST=127.0.0.1 detrás de Nginx; sin definirlo atiende a toda la red (la versión interna)
-const httpServer = serve({ fetch: app.fetch, port: PORT, hostname: process.env.HOST }, () => {
+const httpServer = serve({ fetch: app.fetch, port: PORT, hostname: process.env.HOST, ...tls }, () => {
   console.log(`\n🌾 AGROPOLY BFA Server running on port ${PORT}\n`)
 })
 
-const gameServer = new Server({ server: httpServer as unknown as HttpServer })
+const gameServer = new Server({ transport: new WebSocketTransport({ server: httpServer as unknown as HttpServer }) })
 gameServer.define('game_room', GameRoom)
+// La web solo usa estas tres; "join" y "joinOrCreate" meterían a cualquiera en una sala ajena
+matchMaker.controller.exposedMethods = ['create', 'joinById', 'reconnect']
+guardMatchmaking(httpServer as unknown as HttpServer, MAX_BODY, WEB_URLS)
