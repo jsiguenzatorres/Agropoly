@@ -1,16 +1,20 @@
 // Analytics dashboard — KPI cards + 4 charts (sessions/day, top card actions,
 // victory reasons, tokens usage). Backed by /api/analytics/summary which
 // aggregates from SQLite analytics_events + game_sessions/game_results tables.
+// Solo para el equipo BFA: pide la contraseña del servidor.
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart,
   Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts'
 import { Link } from 'react-router-dom'
+import { AdminLogin } from '../components/ui/AdminLogin'
+import { adminLogout, adminMe } from '../lib/historias-api'
+import { API_BASE } from '../lib/server-url'
 
-const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:2567') + '/api/analytics'
+const API_URL = API_BASE + '/api/analytics'
 
 const COLORS = {
   green:  '#2E8B4A',
@@ -68,7 +72,7 @@ const ACTION_LABEL: Record<string, string> = {
 const REASON_LABEL: Record<string, string> = {
   wealth:        'ƒ5,000 patrimonio',
   last_standing: 'Último en pie',
-  timeout:       'Por tiempo',
+  timeout:       'Límite de turnos',
   unknown:       'Sin clasificar',
 }
 const TOKEN_LABEL: Record<string, string> = {
@@ -81,13 +85,18 @@ const TOKEN_LABEL: Record<string, string> = {
 export function Component() {
   const [range, setRange] = useState<RangeKey>('7d')
 
+  const [auth, setAuth] = useState<boolean | null>(null)
+  useEffect(() => { void adminMe().then(setAuth) }, [])
+
   const query = useQuery<Summary>({
     queryKey: ['analytics-summary', range],
+    enabled: auth === true,
     queryFn: async () => {
       const span = RANGE_MS[range]
       const to = Date.now()
       const from = span === null ? 0 : to - span
-      const res = await fetch(`${API_URL}/summary?from=${from}&to=${to}`)
+      const res = await fetch(`${API_URL}/summary?from=${from}&to=${to}`, { credentials: 'include' })
+      if (res.status === 401) setAuth(false)
       if (!res.ok) throw new Error('Failed to load')
       return res.json()
     },
@@ -117,8 +126,13 @@ export function Component() {
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Link to="/lobby" className="btn-secondary text-xs px-3 py-2">← Volver</Link>
+            {auth && (
+              <button onClick={() => { void adminLogout().then(() => setAuth(false)) }} className="btn-secondary text-xs px-3 py-2">
+                Cerrar sesión
+              </button>
+            )}
             {(['24h', '7d', '30d', 'all'] as RangeKey[]).map(k => (
               <button
                 key={k}
@@ -135,10 +149,16 @@ export function Component() {
           </div>
         </div>
 
-        {query.isLoading && <LoadingState />}
-        {query.isError && <ErrorState onRetry={() => query.refetch()} />}
+        {auth === false && (
+          <AdminLogin
+            intro="Acceso restringido al equipo BFA. Ingresá la contraseña institucional para ver los datos de las partidas."
+            onSuccess={() => setAuth(true)}
+          />
+        )}
+        {(auth === null || (auth && query.isLoading)) && <LoadingState />}
+        {auth && query.isError && <ErrorState onRetry={() => query.refetch()} />}
 
-        {s && (
+        {auth && s && (
           <>
             {/* KPI grid */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mb-6">

@@ -120,6 +120,19 @@ describe('GameRoom · piloto automático seguro (6.1/6.2)', () => {
     expect(r.state.auction.participants.includes(bidder)).toBe(false)
   })
 
+  it('con un solo postor la primera oferta gana (nadie puja contra sí mismo)', () => {
+    const r = makeRoom(); startGame(r)
+    const target = r.state.board.find((b: any) => b.type === 'prop')
+    player(r, 'a').position = target.id
+    r.state.pending = 'buy'
+    send(r, fake('a'), 'skip_buy')
+    send(r, fake('b'), 'place_bid', { amount: 30 })
+    expect(r.state.hasAuction).toBe(false)
+    expect(r.state.board[target.id].ownerId).toBe('b')
+    expect(player(r, 'b').balance).toBe(1500 - 30)
+    expect(r.state.pending).toBe('end')
+  })
+
   it('un ausente cumple lo obligatorio: paga el impuesto', () => {
     const r = makeRoom(); startGame(r)
     const a = player(r, 'a'); a.connected = false
@@ -259,5 +272,196 @@ describe('GameRoom · revancha (6.4)', () => {
     const r = makeRoom(); const [a] = startGame(r)
     send(r, a, 'rematch')
     expect(r.state.rematchVotes.length).toBe(0)
+  })
+})
+
+describe('GameRoom · arreglos de la revisión', () => {
+  const firstProp = (r: any) => r.state.board.find((b: any) => b.type === 'prop')
+  const card = (r: any, effect: unknown) => {
+    r.state.pendingCard.id = 'x'
+    r.state.pendingCard.effectJson = JSON.stringify(effect)
+    r.state.hasPendingCard = true
+    r.state.pending = 'apply_card'
+  }
+
+  it('un doble toque no tira dos veces ni compra lo ajeno ni salta la renta', () => {
+    const r = makeRoom(); const [a] = startGame(r)
+    const sp = firstProp(r); sp.ownerId = 'b'
+    player(r, 'a').position = sp.id
+    r.state.pending = 'pay_rent'; r.state.pendingAmount = 20
+    send(r, a, 'roll_dice'); send(r, a, 'confirm_buy'); send(r, a, 'end_turn')
+    expect(r.state.pending).toBe('pay_rent')
+    expect(sp.ownerId).toBe('b')
+    expect(player(r, 'a').position).toBe(sp.id)
+    r.state.pending = 'buy'
+    send(r, a, 'confirm_buy')
+    expect(sp.ownerId).toBe('b')
+    expect(player(r, 'a').balance).toBe(1500)
+  })
+
+  it('con el mazo agotado se vuelve a barajar', () => {
+    const r = makeRoom(); const [a] = startGame(r)
+    r.state.cosechaDeckIds.clear()
+    r.state.pending = 'cosecha'
+    send(r, a, 'draw_card')
+    expect(r.state.pending).toBe('apply_card')
+    expect(r.state.hasPendingCard).toBe(true)
+  })
+
+  it('una tarjeta que mueve resuelve la casilla: avanzar a INICIO paga', () => {
+    const r = makeRoom(); const [a] = startGame(r)
+    player(r, 'a').position = 22
+    card(r, { action: 'move', to: 0 })
+    send(r, a, 'apply_card')
+    expect(player(r, 'a').balance).toBe(1700)
+    expect(r.state.pending).toBe('end')
+  })
+
+  it('avanzar a la propiedad sin dueño la ofrece en venta', () => {
+    const r = makeRoom(); const [a] = startGame(r)
+    card(r, { action: 'move_nearest_unowned' })
+    send(r, a, 'apply_card')
+    expect(r.state.board[player(r, 'a').position].type).toBe('prop')
+    expect(r.state.pending).toBe('buy')
+  })
+
+  it('ir a Emergencia con dobles termina el turno', () => {
+    const r = makeRoom(); const [a] = startGame(r)
+    player(r, 'a').jailed = true
+    r.state.lastDice.doubles = true
+    r.state.pending = 'end'
+    send(r, a, 'end_turn')
+    expect(r.state.players[r.state.currentPlayerIndex].id).toBe('b')
+  })
+
+  it('quien abandona devuelve sus bienes y sale de la subasta', async () => {
+    const r = makeRoom(); const [a, b] = startGame(r, ['a', 'b', 'c'])
+    const sp = r.state.board.filter((x: any) => x.type === 'prop')[1]
+    sp.ownerId = 'b'; player(r, 'b').properties.push(sp.id)
+    const target = firstProp(r)
+    player(r, 'a').position = target.id
+    r.state.pending = 'buy'
+    send(r, a, 'skip_buy')
+    r.allowReconnection = vi.fn()
+    await r.onLeave(b, true)
+    expect(sp.ownerId).toBe('')
+    expect(r.state.auction.participants.includes('b')).toBe(false)
+  })
+
+  it('en la sala de espera un corte no saca al anfitrión', async () => {
+    const r = makeRoom(); const a = join(r, 'a'); join(r, 'b')
+    let resolve!: () => void
+    r.allowReconnection = vi.fn(() => new Promise<void>(res => { resolve = res }))
+    const p = r.onLeave(a, false)
+    expect(r.state.players.length).toBe(2)
+    expect(r.state.hostId).toBe('a')
+    resolve(); await p
+    expect(player(r, 'a').connected).toBe(true)
+  })
+
+  it('la revancha arranca si quien faltaba por votar se va', async () => {
+    const r = makeRoom(); const [a, b, c] = startGame(r, ['a', 'b', 'c'])
+    r.state.phase = 'game_over'; r.state.pending = 'game_over'
+    send(r, a, 'rematch'); send(r, b, 'rematch')
+    await r.onLeave(c, true)
+    expect(r.state.phase).toBe('playing')
+  })
+
+  it('entrar tarde se rechaza con explicación', () => {
+    const r = makeRoom(); startGame(r)
+    expect(() => r.onJoin(fake('z'), { name: 'z' })).toThrow(/ya empezó/)
+  })
+
+  it('no se puede intercambiar una propiedad hipotecada', () => {
+    const r = makeRoom(); const [a] = startGame(r)
+    const sp = firstProp(r); sp.ownerId = 'a'; sp.mortgaged = true; player(r, 'a').properties.push(sp.id)
+    r.state.pending = 'end'
+    send(r, a, 'propose_trade', { to: 'b', giveMoney: 0, giveProp: sp.id, wantMoney: 10, wantProp: -1 })
+    expect(r.state.hasTradeOffer).toBe(false)
+  })
+})
+
+describe('GameRoom · juntar dinero antes de quebrar', () => {
+  const props = (r: any) => r.state.board.filter((b: any) => b.type === 'prop')
+  const give = (r: any, id: string, sp: any) => { sp.ownerId = id; player(r, id).properties.push(sp.id) }
+  const debtCard = (r: any, amount: number) => {
+    r.state.pendingCard.id = 'x'
+    r.state.pendingCard.effectJson = JSON.stringify({ action: 'pay', amount })
+    r.state.hasPendingCard = true
+    r.state.pending = 'apply_card'
+  }
+
+  it('si alcanza hipotecando, no quiebra: hipoteca y paga', () => {
+    const r = makeRoom(); const [a] = startGame(r)
+    const sp = props(r).at(-1); give(r, 'a', sp)
+    player(r, 'a').balance = 10
+    r.state.pending = 'pay_tax'; r.state.pendingAmount = 100
+    send(r, a, 'confirm_tax')
+    expect(r.state.pending).toBe('pay_tax')              // todavía no paga ni quiebra
+    expect(player(r, 'a').bankrupt).toBe(false)
+    send(r, a, 'mortgage', { spaceId: sp.id })
+    send(r, a, 'confirm_tax')
+    expect(player(r, 'a').bankrupt).toBe(false)
+    expect(player(r, 'a').balance).toBe(10 + Math.floor(sp.price * 0.5) - 100)
+    expect(r.state.pending).toBe('end')
+  })
+
+  it('una tarjeta que no alcanza deja la deuda pendiente', () => {
+    const r = makeRoom(); const [a] = startGame(r)
+    const sp = props(r).at(-1); give(r, 'a', sp)
+    player(r, 'a').balance = 10
+    debtCard(r, 100)
+    send(r, a, 'apply_card')
+    expect(r.state.pending).toBe('pay_debt')
+    expect(r.state.pendingAmount).toBe(100)
+    send(r, a, 'end_turn')
+    expect(r.state.pending).toBe('pay_debt')             // no se puede saltar
+    send(r, a, 'mortgage', { spaceId: sp.id })
+    send(r, a, 'confirm_debt')
+    expect(r.state.pending).toBe('end')
+    expect(player(r, 'a').bankrupt).toBe(false)
+  })
+
+  it('si ni juntando llega, quiebra como antes', () => {
+    const r = makeRoom(); const [a] = startGame(r, ['a', 'b', 'c'])
+    player(r, 'a').balance = 10
+    debtCard(r, 500)
+    send(r, a, 'apply_card')
+    expect(player(r, 'a').bankrupt).toBe(true)
+    expect(r.state.pending).toBe('end')
+  })
+
+  it('el piloto junta por quien está ausente en vez de dejarlo quebrar', () => {
+    const r = makeRoom(); startGame(r)
+    const sp = props(r).at(-1); give(r, 'a', sp)
+    const a = player(r, 'a'); a.balance = 10; a.connected = false
+    r.state.pending = 'pay_tax'; r.state.pendingAmount = 100
+    r.tick(1_000); r.tick(1_000 + AUTO_DELAY_MS)
+    expect(a.bankrupt).toBe(false)
+    expect(sp.mortgaged).toBe(true)
+    expect(r.state.pending).toBe('end')
+  })
+
+  it('salir de Emergencia con dobles no da otro turno', () => {
+    const r = makeRoom(); const [a] = startGame(r)
+    player(r, 'a').jailed = true
+    r.state.pending = 'jail_choice'
+    const spy = vi.spyOn(Math, 'random').mockReturnValue(0)   // 1 y 1
+    send(r, a, 'roll_for_jail')
+    spy.mockRestore()
+    expect(player(r, 'a').jailed).toBe(false)
+    r.state.pending = 'end'
+    send(r, a, 'end_turn')
+    expect(r.state.players[r.state.currentPlayerIndex].id).toBe('b')
+  })
+
+  it('una tirada normal con dobles sí da otro turno', () => {
+    const r = makeRoom(); const [a] = startGame(r)
+    const spy = vi.spyOn(Math, 'random').mockReturnValue(0)
+    send(r, a, 'roll_dice')
+    spy.mockRestore()
+    r.state.pending = 'end'
+    send(r, a, 'end_turn')
+    expect(r.state.players[r.state.currentPlayerIndex].id).toBe('a')
   })
 })

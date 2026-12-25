@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useMultiplayerStore } from '../store/multiplayerStore'
 import { ReconnectBanner } from '../components/ui/MultiStatus'
 import { extractRoomRef, isRoomCode, roomShareUrl, whatsappShareLink } from '../lib/mp-logic'
+import { copyText } from '../lib/clipboard'
 
 export function Component() {
   const { roomId } = useParams<{ roomId: string }>()
@@ -16,7 +17,9 @@ export function Component() {
   const roomCode    = useMultiplayerStore(s => s.roomCode)
   const turnSeconds = useMultiplayerStore(s => s.turnSeconds)
   const chatMode    = useMultiplayerStore(s => s.chatMode)
+  const turnLimit   = useMultiplayerStore(s => s.turnLimit)
   const [copied, setCopied] = useState(false)
+  const [manualLink, setManualLink] = useState('')   // si el navegador no deja copiar
 
   useEffect(() => {
     if (connected) return
@@ -26,7 +29,7 @@ export function Component() {
   }, [connected, navigate, roomId])
 
   useEffect(() => {
-    if (phase === 'playing') navigate('/game?mode=multi', { replace: true })
+    if (phase !== 'waiting') navigate('/game?mode=multi', { replace: true })
   }, [phase, navigate])
 
   if (!connected) return null
@@ -55,15 +58,26 @@ export function Component() {
             <button
               type="button" data-testid="share-copy"
               className="btn-secondary text-xs flex-1"
-              onClick={() => {
-                navigator.clipboard?.writeText(roomShareUrl(origin, code)).then(() => {
-                  setCopied(true); setTimeout(() => setCopied(false), 1800)
-                }).catch(() => {})
+              onClick={async () => {
+                const url = roomShareUrl(origin, code)
+                if (await copyText(url)) {
+                  setManualLink(''); setCopied(true); setTimeout(() => setCopied(false), 1800)
+                } else {
+                  setManualLink(url)
+                }
               }}
             >{copied ? '✓ Copiado' : '🔗 Copiar enlace'}</button>
           </div>
+          {manualLink && (
+            <input
+              readOnly value={manualLink} onFocus={e => e.currentTarget.select()} autoFocus
+              aria-label="Enlace de la sala para copiar a mano"
+              className="mt-2 w-full bg-white/5 border border-white/10 rounded-lg px-2 py-1 text-xs text-bfa-cream font-mono"
+            />
+          )}
           <p className="text-[10px] text-bfa-cream/35 mt-2">
             {turnSeconds > 0 ? `⏱ ${turnSeconds} s por turno` : '⏱ Sin límite de tiempo'} · {chatMode === 'reactions' ? '💬 solo reacciones' : '💬 chat libre'}
+            {turnLimit > 0 && ` · 🏁 ${turnLimit} turnos por jugador`}
           </p>
         </div>
 

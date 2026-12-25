@@ -1,18 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useGameStore } from '../../store/gameStore'
 import type { Mood } from '../../lib/mascot-dialogues'
 import { sfx } from '../../lib/sfx'
 import { speakLine, stopLine } from '../../lib/voice-player'
+import { narratorFor } from '../../lib/narrators'
+import { isScreenBusy, usePresentationStore } from '../../store/presentationStore'
 
-// Pitch/rate per mascot — quick character flavor without TTS voice changes
-const SPEECH_TONE: Record<string, { rate: number; pitch: number }> = {
-  don_fomento: { rate: 0.9,  pitch: 0.85 },  // sage, lower & slower
-  don_cafe:    { rate: 0.92, pitch: 0.9  },
-  la_vaquita:  { rate: 1.0,  pitch: 1.05 },
-  maicita:     { rate: 1.08, pitch: 1.25 },  // young & cheerful
-  la_canche:   { rate: 1.05, pitch: 1.2  },
-  la_tormenta: { rate: 0.95, pitch: 0.8  },  // dark, menacing
-}
+const MAX_QUEUE = 2   // si se acumulan frases, ganan las más nuevas
+const readingTime = (text: string) => Math.min(8000, Math.max(4000, 1800 + text.length * 70))
 
 // ─── Bubble pop keyframe ───────────────────────────────────────────────────────
 const BUBBLE_POP = `
@@ -40,7 +35,7 @@ const MOUTH_M: Record<Mood, string> = {
 }
 
 // ─── Don Fomento (agricultor sabio) ───────────────────────────────────────────
-function DonFomentoSVG({ mood }: { mood: Mood }) {
+export function DonFomentoSVG({ mood }: { mood: Mood }) {
   const worried = mood === 'worried' || mood === 'sad'
   const squint  = mood === 'happy' || mood === 'excited'
   return (
@@ -467,7 +462,8 @@ function LaTormentaSVG({ mood }: { mood: Mood }) {
 }
 
 // ─── Speech bubble ─────────────────────────────────────────────────────────────
-function SpeechBubble({ text, tailRight }: { text: string; tailRight: boolean }) {
+function SpeechBubble({ text, tailRight, speaker }: { text: string; tailRight: boolean; speaker: string }) {
+  const narrator = narratorFor(speaker)
   const [shown, setShown] = useState('')
   useEffect(() => {
     setShown('')
@@ -497,6 +493,11 @@ function SpeechBubble({ text, tailRight }: { text: string; tailRight: boolean })
         boxShadow: '0 4px 20px rgba(0,0,0,0.25)',
         backdropFilter: 'blur(4px)',
       }}>
+        <span style={{
+          display: 'inline-block', marginBottom: '4px', padding: '1px 8px', borderRadius: '999px',
+          background: narrator.color, color: '#FFF8E7', fontSize: '10px', fontWeight: 800,
+          letterSpacing: '0.04em', fontFamily: 'system-ui, sans-serif',
+        }}>{narrator.name}</span>
         <p style={{
           color: '#1A2E1A',
           fontSize: '13px',
@@ -534,18 +535,32 @@ export function MascotOverlay() {
   const mascotSeq     = useGameStore(s => s.mascotSeq)
   const mascot        = useGameStore(s => s.mascot)
   const dismissMascot = useGameStore(s => s.dismissMascot)
+  const panelOpen     = usePresentationStore(s => s.panelOpen)
 
   const [line, setLine]   = useState<typeof mascot>(null)
   const [shown, setShown] = useState(false)
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
-  const clearAll = () => timers.current.forEach(clearTimeout)
+  const queue = useRef<NonNullable<typeof mascot>[]>([])
+  const speaking = useRef(false)
+  const lastSeq = useRef(0)
 
-  useEffect(() => {
-    if (!mascot) return
-    clearAll(); timers.current = []
+  const clearAll = useCallback(() => {
+    timers.current.forEach(clearTimeout)
+    timers.current = []
+  }, [])
+  const later = (fn: () => void, ms: number) => { timers.current.push(setTimeout(fn, ms)) }
 
+  // Saca la siguiente frase de la cola, cuando la pantalla esté libre (dados, recorrido, etc.)
+  const pump = useCallback(() => {
+    if (speaking.current || queue.current.length === 0) return
+    const { cardOpen, panelOpen: listOpen } = usePresentationStore.getState()
+    if (isScreenBusy() || cardOpen || listOpen) { clearAll(); later(pump, 250); return }
+    const next = queue.current.shift()!
+    speaking.current = true
+    clearAll()
     setShown(false)        // reset to hidden first
-    setLine(mascot)        // update content
+    setLine(next)          // update content
+
     // Per-mascot SFX cue
     try {
       const cues: Record<string, () => void> = {
@@ -556,36 +571,44 @@ export function MascotOverlay() {
         don_cafe:    sfx.mascotDonCafe,
         la_canche:   sfx.mascotCanche,
       }
-      cues[mascot.id]?.()
+      cues[next.id]?.()
     } catch { /* audio context may be locked */ }
 
-    // Narrate the line — slight delay so the SFX cue plays first
-    const tone = SPEECH_TONE[mascot.id] ?? { rate: 1.0, pitch: 1.0 }
-    timers.current.push(setTimeout(() => {
-      // Grabación del guion si existe (Bloque 8); si no, la voz del dispositivo, como antes.
-      void speakLine(mascot.id, mascot.text, tone)
-    }, 350))
-
+    // Narrate the line — slight delay so the SFX cue plays first.
+    // Grabación del guion si existe (Bloque 8); si no, la voz del dispositivo, como antes.
+    later(() => { void speakLine(next.id, next.text, { mascot: next.id }) }, 350)
     // one frame later: trigger CSS transition into view
-    timers.current.push(setTimeout(() => setShown(true), 20))
-
-    // auto-hide after 4.5 s
-    timers.current.push(setTimeout(() => {
+    later(() => setShown(true), 20)
+    later(() => {
       setShown(false)
-      timers.current.push(setTimeout(() => dismissMascot(), 450))
-    }, 4500))
+      later(() => { speaking.current = false; dismissMascot(); pump() }, 450)
+    }, readingTime(next.text))
+  }, [clearAll, dismissMascot])
 
-    return () => { clearAll(); stopLine() }
+  useEffect(() => {
+    if (!mascot || mascotSeq === lastSeq.current) return
+    lastSeq.current = mascotSeq
+    queue.current = [...queue.current, mascot].slice(-MAX_QUEUE)
+    // La espera corta deja que dados y fichas avisen que están ocupando la pantalla
+    if (!speaking.current) { clearAll(); later(pump, 250) }
   }, [mascotSeq]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => () => {
+    clearAll()
+    queue.current = []
+    speaking.current = false
+    stopLine()
+  }, [clearAll])
+
   const handleDismiss = () => {
-    clearAll(); timers.current = []
+    clearAll()
+    queue.current = []
     stopLine()
     setShown(false)
-    timers.current.push(setTimeout(() => dismissMascot(), 450))
+    later(() => { speaking.current = false; dismissMascot() }, 450)
   }
 
-  if (!line) return null
+  if (!line || panelOpen) return null
 
   // Don Fomento + Don Café go on the right; everyone else on the left
   const isRight = line.id === 'don_fomento' || line.id === 'don_cafe'
@@ -596,9 +619,10 @@ export function MascotOverlay() {
       {/* Outer: entry/exit via opacity + transform CSS transition */}
       <div
         onClick={handleDismiss}
+        // En el celular va sobre el tablero, para no tapar los botones de acción
+        className="bottom-44 sm:bottom-4"
         style={{
           position: 'fixed', zIndex: 60,
-          bottom: '16px',
           [isRight ? 'right' : 'left']: '12px',
           cursor: 'pointer', userSelect: 'none' as const,
           opacity: shown ? 1 : 0,
@@ -623,7 +647,7 @@ export function MascotOverlay() {
              : line.id === 'la_tormenta'? <LaTormentaSVG mood={line.mood} />
              : null}
           </div>
-          <SpeechBubble text={line.text} tailRight={isRight} />
+          <SpeechBubble text={line.text} tailRight={isRight} speaker={line.id} />
         </div>
       </div>
     </>

@@ -8,18 +8,19 @@ import { DIALOGUES } from '../../lib/mascot-dialogues'
 import { EDU_TIPS } from '../../lib/edu-tips'
 import { postSoloSession } from '../../lib/sessions-api'
 import {
-  canBuild, canMortgage, canUnmortgage, canSellBuilding,
-  mortgageValue, unmortgageCost, sellBuildingValue,
-  HOTEL_LEVEL, AUCTION_MIN_BID, CLIMATE_INFO, getNetWorth,
+  HOTEL_LEVEL, getNetWorth, receivedGoSalary, mustRaiseFunds, fundingPlan,
 } from '@agropoly/game-engine'
 import { TradeComposeModal } from './TradeModal'
 import { VoiceSettingsButton } from './VoiceSettingsButton'
 import { FxSettingsButton } from './FxSettingsButton'
+import { ExitGame } from './ExitGame'
+import { isLastRound } from '../../lib/announcements'
+import { PropertyList } from './PropertyList'
 import { AnimatedFomentos } from './AnimatedFomentos'
 import { shakeScreen } from '../../store/shakeStore'
 import { lossShakeIntensity } from '../../lib/fx-math'
 import { track } from '../../lib/analytics'
-import { aiShouldBuy, aiBuildPicks, aiAuctionBid } from '../../lib/ai'
+import { aiShouldBuy, aiBuildPicks, aiUnmortgagePicks, aiAuctionBid } from '../../lib/ai'
 import { isVoiceCommandSupported, startVoiceCommands, type VoiceCommandHandle } from '../../lib/voice-command'
 import { toastMoneyIn, toastMoneyOut } from '../../store/toastStore'
 import { logEvent } from '../../store/eventLogStore'
@@ -28,6 +29,11 @@ import { useChipFxStore } from '../../store/chipFxStore'
 import { startMusic, stopMusic, setTrack, isMusicEnabled } from '../../lib/music'
 import { startAmbience, stopAmbience, setAmbienceTile } from '../../lib/ambience'
 import { chooseTrack, nextTension } from '../../lib/audio-mix'
+import { WeatherMeter } from './WeatherMeter'
+import { isContract } from './ContractCard'
+import { useInspectorStore } from '../../store/inspectorStore'
+import { usePresentationStore } from '../../store/presentationStore'
+import { CardMoneyLine } from './CardMoneyLine'
 
 const GROUP_NAMES: Record<number, string> = {
   0: 'Occidente I', 1: 'Occidente II', 2: 'Centro Norte',
@@ -42,44 +48,11 @@ function Die({ value }: { value: number }) {
   return <span className="text-3xl">{dots[value] ?? '?'}</span>
 }
 
-function BidControls({ minBid, maxBid, onBid, onPass }: {
-  minBid: number; maxBid: number; onBid: (n: number) => void; onPass: () => void
-}) {
-  const [bid, setBid] = useState(minBid)
-  useEffect(() => { setBid(minBid) }, [minBid])
-  const valid = bid >= minBid && bid <= maxBid
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-        <input
-          type="number"
-          min={minBid}
-          max={maxBid}
-          value={bid}
-          onChange={e => setBid(Number(e.target.value))}
-          className="flex-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-bfa-cream text-sm font-mono outline-none focus:border-bfa-gold-500/50"
-        />
-        <span className="text-bfa-cream/40 text-[10px] font-mono whitespace-nowrap">
-          min ƒ{minBid} · max ƒ{maxBid}
-        </span>
-      </div>
-      <div className="flex gap-2">
-        <button onClick={() => valid && onBid(bid)} disabled={!valid} className="btn-gold flex-1 text-sm py-2">
-          💰 Pujar ƒ{bid}
-        </button>
-        <button onClick={onPass} className="btn-secondary flex-1 text-sm py-2">
-          ❌ Pasar
-        </button>
-      </div>
-    </div>
-  )
-}
-
 export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
   const src = useGameSource(mode)
   const { game, pending, lastDice, pendingCard, pendingAmount, isMoving,
     rollDice, confirmBuy, skipBuy, confirmRent, confirmTax,
-    drawCard, applyCard, payJailFine, rollForJail, endTurn,
+    drawCard, applyCard, payJailFine, rollForJail, endTurn, confirmDebt,
     build, sellBuilding, mortgage, unmortgage,
     placeBid, passAuction, auction,
     useJailFreeCard: playJailFreeCard,
@@ -90,7 +63,13 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
   const absentIds = useMultiplayerStore(s => s.absentIds)
 
   const player = game?.players[game?.currentPlayerIndex ?? 0] ?? null
-  const locked = isMoving
+  // Con dados, clima o subasta en pantalla, los botones y la computadora esperan
+  const boardBusy = usePresentationStore(s => s.busy.length > 0)
+  // Un aviso en pantalla hace esperar a la computadora, pero no le bloquea los botones a la persona
+  const animating = usePresentationStore(s => s.busy.some(k => k !== 'announce'))
+  const locked = isMoving || animating
+  // Con el aviso de salida abierto todo espera, pero no es una animación
+  const exiting = usePresentationStore(s => s.busy.includes('exit'))
   // Spectators never have a turn — always view-only
   const isSpectator = mode === 'multi' && useMultiplayerStore.getState().isSpectator
   // In multi mode, "isHuman" means "this is MY turn"; in solo, !player.isAI
@@ -102,6 +81,16 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
   const voiceHandle = useRef<VoiceCommandHandle | null>(null)
   const [musicOn, setMusicOn] = useState(false)
   const chipFx = useChipFxStore(s => s.fx)
+  const lockedRef = useRef(locked)
+  lockedRef.current = locked
+
+  // Juntando dinero para una deuda: la lista necesita el espacio que usa el globo del personaje
+  const setPanelOpen = usePresentationStore(s => s.setPanelOpen)
+  const raisingNow = !!game && !!player && isMyTurn
+    && (pending === 'pay_rent' || pending === 'pay_tax' || pending === 'pay_debt')
+    && mustRaiseFunds(player.id, player.balance, game.board, pendingAmount)
+  useEffect(() => { setPanelOpen(raisingNow) }, [raisingNow, setPanelOpen])
+  useEffect(() => () => setPanelOpen(false), [setPanelOpen])
 
   // Keyboard shortcuts: ESPACIO/R = roll, B = buy, P = pass, E = end turn, T = trade, L = log, M = mute hint
   useEffect(() => {
@@ -109,6 +98,8 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
       if ((e.target as HTMLElement)?.tagName === 'INPUT') return
       if (e.target instanceof HTMLTextAreaElement) return
       if (!isMyTurn) return
+      // Con dados, clima o subasta en pantalla los botones esperan; el teclado también
+      if (locked && ['r', ' ', 'b', 'p', 'e'].includes(e.key.toLowerCase())) return
       switch (e.key.toLowerCase()) {
         case ' ':
         case 'r':
@@ -127,7 +118,7 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [pending, isMyTurn]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pending, isMyTurn, locked]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Money toast: track human player balance delta across turns
   const humanPlayer = game?.players.find(p => mode === 'multi' ? p.id === src.mySessionId : !p.isAI)
@@ -210,20 +201,6 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
         flashChip(winnerId, 'gain')
         // Pérdida grande de la persona que juega: sacudida del tablero
         if (humanPlayer && l.id === humanPlayer.id) shakeScreen(lossShakeIntensity(l.amt))
-        // If the HUMAN is one of the parties, fire their personal mascot reaction (delayed slightly so
-        // the money-flow arrow visually arrives first)
-        const human = game.players.find(p => mode === 'multi' ? p.id === src.mySessionId : !p.isAI)
-        if (human) {
-          const loser  = game.players.find(p => p.id === l.id)
-          const winner = game.players.find(p => p.id === winnerId)
-          if (loser && loser.id === human.id && winner) {
-            const line = DIALOGUES.pay_to_other(human.tokenId, winner.name, l.amt)
-            setTimeout(() => showMascot(line), 900)
-          } else if (winner && winner.id === human.id && loser) {
-            const line = DIALOGUES.receive_from_other(human.tokenId, loser.name, l.amt)
-            setTimeout(() => showMascot(line), 900)
-          }
-        }
       } else {
         emitMoneyFlow(l.id, 'bank', l.amt)
         flashChip(l.id, 'loss')
@@ -269,12 +246,11 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
       }
     })
 
-    // Extreme climate (tormenta or arcoíris) — only on change
+    // Cambio de clima (el primero solo se registra: es el de arranque)
     if (game.climate && game.climate !== lastClimateRef.current) {
-      if (game.climate === 'tormenta' || game.climate === 'arcoiris') {
-        setTimeout(() => showMascot(DIALOGUES.commentary_climate_extreme(game.climate as 'tormenta' | 'arcoiris')), 500)
-      }
-      lastClimateRef.current = game.climate
+      const face = game.climate
+      if (lastClimateRef.current !== null) setTimeout(() => showMascot(DIALOGUES.commentary_climate(face)), 500)
+      lastClimateRef.current = face
     }
 
     // Jail-free card used (jailFreeCards decreased AND player no longer jailed)
@@ -316,7 +292,13 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
       return
     }
     voiceHandle.current = startVoiceCommands(intent => {
-      const s = src
+      // Estado del momento en que se habla, no el de cuando se activó el micrófono
+      const s = mode === 'multi' ? useMultiplayerStore.getState() : useGameStore.getState()
+      const current = s.game?.players[s.game.currentPlayerIndex]
+      const mine = mode === 'multi'
+        ? current?.id === useMultiplayerStore.getState().mySessionId
+        : !!current && !current.isAI
+      if (!mine || lockedRef.current) return
       if (intent === 'roll' && s.pending === 'roll')   s.rollDice()
       else if (intent === 'end'  && s.pending === 'end')  s.endTurn()
       else if (intent === 'buy'  && s.pending === 'buy')  s.confirmBuy()
@@ -339,28 +321,25 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
 
   // Mascot trigger — fires whenever pending action or active player changes
   // La Vaquita BFA owns the GO event; La Tormenta only appears in Riesgo events
-  const lastPosition = useRef<number>(0)
+  // La última casilla se recuerda POR JUGADOR: con una sola para todos se anunciaban cobros falsos
+  const lastPositions = useRef<Record<string, number>>({})
   useEffect(() => {
     if (!game || !player) return
-    // Pass GO detection (La Vaquita)
-    const passedGoForMascot = player.position < lastPosition.current
-    lastPosition.current = player.position
-    if (passedGoForMascot) { showMascot(DIALOGUES.go_pass()); return }
+    const prev = lastPositions.current[player.id] ?? player.position
+    lastPositions.current[player.id] = player.position
+    if (receivedGoSalary(prev, player.position, player.jailed)) { showMascot(DIALOGUES.go_pass()); return }
 
     if (isMyTurn) {
       if      (pending === 'roll')        showMascot(DIALOGUES.roll_human())
       else if (pending === 'buy')         showMascot(DIALOGUES.buy())
-      else if (pending === 'pay_rent')    showMascot(DIALOGUES.pay_rent())
-      else if (pending === 'pay_tax')     showMascot(DIALOGUES.pay_tax())
       else if (pending === 'cosecha')     showMascot(DIALOGUES.cosecha())
       else if (pending === 'riesgo')      showMascot(DIALOGUES.riesgo())
       else if (pending === 'jail_choice') showMascot(DIALOGUES.jail())
-      else if (pending === 'auction')     showMascot(DIALOGUES.auction_start())
     } else if (pending === 'cosecha' || pending === 'riesgo') {
       if (Math.random() < 0.4) showMascot(pending === 'cosecha' ? DIALOGUES.cosecha() : DIALOGUES.riesgo())
     }
     if (pending === 'game_over') {
-      const winner = game.players.find(p => !p.bankrupt)
+      const winner = game.players.find(p => p.id === game.winner)
       if (winner) showMascot(DIALOGUES.win(winner.name))
     }
   }, [pending, game?.currentPlayerIndex]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -371,9 +350,8 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
   useEffect(() => {
     if (!game?.educationalMode || !player) return
 
-    // "Passed GO" detection: position decreased (wrap-around) or landed on 0
-    const prev = prevPositions.current[player.id] ?? 0
-    const passedGo = (player.position < prev || (player.position === 0 && prev !== 0))
+    const prev = prevPositions.current[player.id] ?? player.position
+    const passedGo = receivedGoSalary(prev, player.position, player.jailed)
     prevPositions.current[player.id] = player.position
 
     if (passedGo)                       { showEduTip(EDU_TIPS.go_pass()); return }
@@ -388,19 +366,32 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
   // AI auto-play — waits until animation finishes; only in solo mode
   useEffect(() => {
     if (mode !== 'solo') return
-    if (!game || !player?.isAI || pending === 'game_over' || isMoving) return
-    const delay = pending === 'roll' ? 1400 : 900
+    if (!game || !player?.isAI || pending === 'game_over' || isMoving || boardBusy) return
+    // La tarjeta de la computadora se deja un rato más para que se alcance a leer
+    const delay = pending === 'roll' ? 1400 : pending === 'apply_card' ? 4200 : 900
     const t = setTimeout(() => {
       const space = game.board[player.position]
       if      (pending === 'roll')       rollDice()
       else if (pending === 'buy')        { if (space && aiShouldBuy(player, space, game.board)) confirmBuy(); else skipBuy() }
-      else if (pending === 'pay_rent')   confirmRent()
-      else if (pending === 'pay_tax')    confirmTax()
+      else if (pending === 'pay_rent' || pending === 'pay_tax' || pending === 'pay_debt') {
+        if (mustRaiseFunds(player.id, player.balance, game.board, pendingAmount)) {
+          for (const step of fundingPlan(player.id, player.balance, game.board, pendingAmount)) {
+            if (step.type === 'sell') sellBuilding(step.spaceId)
+            else mortgage(step.spaceId)
+          }
+        }
+        if (pending === 'pay_rent') confirmRent()
+        else if (pending === 'pay_tax') confirmTax()
+        else confirmDebt()
+      }
       else if (pending === 'cosecha' || pending === 'riesgo') drawCard()
       else if (pending === 'apply_card') applyCard()
       else if (pending === 'jail_choice') { if (player.jailFreeCards > 0) playJailFreeCard(); else rollForJail() }
       else if (pending === 'end') {
         // Difficulty-aware build loop (uses aiBuildPicks). Re-query store after each build.
+        const { game: before } = useGameStore.getState()
+        const me = before?.players[before.currentPlayerIndex]
+        if (before && me) aiUnmortgagePicks(me, before.board).forEach(unmortgage)
         let safety = 20
         while (safety-- > 0) {
           const { game: g } = useGameStore.getState()
@@ -415,7 +406,7 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
       }
     }, delay)
     return () => clearTimeout(t)
-  }, [pending, game?.currentPlayerIndex, isMoving]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pending, game?.currentPlayerIndex, isMoving, boardBusy]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // AI auction bidder — solo mode only. Triggers whenever the bidder changes.
   // Uses difficulty-aware aiAuctionBid (easy=conservative, hard=normal, expert=aggressive on completing groups).
@@ -426,11 +417,12 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
     if (!bidder?.isAI || bidder.bankrupt) return
     const space = game.board[auction.spaceId]
     if (!space) return
+    // Ritmo de subasta: primero se anuncia la propiedad y cada puja se alcanza a escuchar
     const t = setTimeout(() => {
       const bid = aiAuctionBid(bidder, space, auction.currentBid, game.board)
       if (bid !== null) placeBid(bid)
       else passAuction()
-    }, 700)
+    }, auction.currentBid === 0 ? 2800 : 2000)
     return () => clearTimeout(t)
   }, [pending, auction?.currentBidderId, auction?.currentBid]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -518,94 +510,63 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
         className="hidden sm:block absolute bottom-3 right-3 w-7 h-7 opacity-40 hover:opacity-90 transition-opacity pointer-events-auto z-20"
       />
 
-      {/* Dice + climate display — top right (smaller on mobile) */}
-      {lastDice && (
-        <div className="absolute top-12 right-2 sm:top-4 sm:right-4 glass-card px-3 py-2 sm:px-4 sm:py-3 flex flex-col items-center gap-0.5 sm:gap-1 z-20">
-          <div className="flex gap-1 sm:gap-2 items-center">
-            <Die value={lastDice.d1} />
-            <Die value={lastDice.d2} />
-            {game.climate && (
-              <span className="text-2xl sm:text-3xl ml-1" title={`${CLIMATE_INFO[game.climate].label} · cosechas ×${CLIMATE_INFO[game.climate].multiplier}`}>
-                {CLIMATE_INFO[game.climate].emoji}
-              </span>
-            )}
-          </div>
-          <p className="font-mono text-bfa-gold-500 text-[10px] sm:text-xs">
-            = {lastDice.d1 + lastDice.d2}
-            {lastDice.doubles && ' 🎯'}
-            {game.climate && ` · ${CLIMATE_INFO[game.climate].label} ×${CLIMATE_INFO[game.climate].multiplier}`}
+      {/* Clima y dados — columna derecha */}
+      <div className="absolute top-[5.5rem] right-2 sm:top-4 sm:right-4 z-20 flex flex-col items-end gap-2 pointer-events-none">
+        {!!game.turnLimit && (
+          <p data-testid="round-counter" className="glass-card px-3 py-1 text-[11px] font-mono text-bfa-gold-500">
+            {isLastRound(game) ? '🏁 ¡Última ronda!' : `🏁 Ronda ${game.round ?? 1} de ${game.turnLimit}`}
           </p>
-        </div>
-      )}
+        )}
+        <WeatherMeter face={game.climate ?? 'sol'} age={game.climateAge ?? 0} />
+        {lastDice && (
+          <div className="glass-card px-3 py-2 sm:px-4 sm:py-3 flex flex-col items-center gap-0.5 sm:gap-1">
+            <div className="flex gap-1 sm:gap-2 items-center">
+              <Die value={lastDice.d1} />
+              <Die value={lastDice.d2} />
+            </div>
+            <p className="font-mono text-bfa-gold-500 text-[10px] sm:text-xs">
+              = {lastDice.d1 + lastDice.d2}
+              {lastDice.doubles && ' 🎯'}
+            </p>
+          </div>
+        )}
+      </div>
 
       {/* Space info — top center, above the board so it doesn't overlap the bottom row of tiles */}
       {space && (
-        <div className="absolute top-24 sm:top-20 left-1/2 -translate-x-1/2 z-20 glass-card px-4 py-1.5 text-center pointer-events-none max-w-[80vw]">
+        <button
+          type="button"
+          onClick={() => isContract(space) && useInspectorStore.getState().open(space.id)}
+          className={`absolute top-[5.5rem] left-2 max-w-[60vw] sm:top-20 sm:left-1/2 sm:-translate-x-1/2 sm:max-w-[80vw] z-20 glass-card px-4 py-1.5 text-center ${isContract(space) ? '' : 'pointer-events-none'}`}
+        >
           <p className="text-bfa-gold-500 font-display font-bold text-sm whitespace-nowrap overflow-hidden text-ellipsis">{space.name}</p>
           {space.type === 'prop' && (
             <p className="text-bfa-cream/50 text-[10px] sm:text-xs whitespace-nowrap">{GROUP_NAMES[space.group]} · ƒ{space.price}</p>
           )}
-        </div>
+          {isContract(space) && <p className="text-bfa-green-300 text-[10px] underline">ver contrato</p>}
+        </button>
       )}
 
       {/* Action panel — bottom center */}
       <div className="absolute bottom-3 sm:bottom-6 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2 sm:gap-3 w-full max-w-sm px-3 sm:px-4">
 
         {/* Turn indicator */}
-        <p className="text-bfa-cream/60 text-xs font-mono tracking-wider">
-          {player.isAI ? '🤖' : '👤'} {player.name} · ƒ<AnimatedFomentos value={player.balance} />
-        </p>
+        <div className="flex items-center gap-3">
+          <p className="text-bfa-cream/60 text-xs font-mono tracking-wider">
+            {player.isAI ? '🤖' : '👤'} {player.name} · ƒ<AnimatedFomentos value={player.balance} />
+          </p>
+          <ExitGame mode={mode} />
+        </div>
         {mode === 'multi' && <TurnTimerChip />}
 
         {/* Animation indicator */}
-        {locked && (
+        {locked && !exiting && (
           <div className="glass-card px-4 py-1.5 text-center">
             <p className="text-bfa-gold-500 font-mono text-xs tracking-widest animate-pulse">
               moviendo…
             </p>
           </div>
         )}
-
-        {/* Auction panel — visible to everyone when an auction is running */}
-        {pending === 'auction' && auction && (() => {
-          const auctionSpace = game.board[auction.spaceId]
-          const bidder       = game.players.find(p => p.id === auction.currentBidderId)
-          const highBidder   = auction.highBidderId ? game.players.find(p => p.id === auction.highBidderId) : null
-          const isMyBidTurn  = mode === 'multi'
-            ? bidder?.id === src.mySessionId
-            : !!bidder && !bidder.isAI
-          const minBid = auction.currentBid + AUCTION_MIN_BID
-          return (
-            <div className="glass-card p-3 w-full flex flex-col gap-2">
-              <p className="text-bfa-gold-500 font-display text-sm tracking-wider text-center">
-                🔨 SUBASTA · {auctionSpace?.name}
-              </p>
-              <p className="text-center text-bfa-cream/70 text-xs font-mono">
-                Precio base ƒ{auctionSpace?.price ?? 0}
-                {highBidder
-                  ? <> · Mejor oferta <span className="text-bfa-gold-500">ƒ{auction.currentBid}</span> ({highBidder.name})</>
-                  : <> · sin ofertas</>}
-              </p>
-              <p className="text-center text-bfa-cream/50 text-xs font-mono">
-                Turno: <span className="text-bfa-gold-500">{bidder?.name ?? '—'}</span>
-                {' · '}{auction.participants.length} aún en subasta
-              </p>
-              {isMyBidTurn && bidder && (
-                <BidControls
-                  minBid={minBid}
-                  maxBid={bidder.balance}
-                  onBid={amount => placeBid(amount)}
-                  onPass={passAuction}
-                />
-              )}
-              {!isMyBidTurn && (
-                <p className="text-center text-bfa-cream/40 text-xs animate-pulse font-mono">
-                  Esperando a {bidder?.name ?? '...'}
-                </p>
-              )}
-            </div>
-          )
-        })()}
 
         {/* Buttons */}
         {isHuman && !locked && pending !== 'auction' && (
@@ -624,27 +585,43 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
                   disabled={player.balance < space.price}
                   className="btn-gold w-full"
                 >
-                  🏠 Comprar por ƒ{space.price}
+                  {player.balance < space.price
+                    ? `Cuesta ƒ${space.price} · te faltan ƒ${space.price - player.balance}`
+                    : `🏠 Comprar por ƒ${space.price}`}
                 </button>
-                <button onClick={skipBuy} className="btn-secondary w-full">Pasar</button>
+                <button onClick={skipBuy} className="btn-secondary w-full">
+                  {player.balance < space.price ? 'Pasar y subastar' : 'Pasar'}
+                </button>
               </>
             )}
 
-            {pending === 'pay_rent' && (
-              <button onClick={() => { sfx.rent(); confirmRent() }} className="btn-primary w-full">
-                💸 Pagar renta ƒ{pendingAmount}
-              </button>
-            )}
-
-            {pending === 'pay_tax' && (
-              <button onClick={() => { sfx.tax(); confirmTax() }} className="btn-primary w-full">
-                🧾 Pagar impuesto ƒ{pendingAmount}
-              </button>
-            )}
+            {(pending === 'pay_rent' || pending === 'pay_tax' || pending === 'pay_debt') && (() => {
+              const short = pendingAmount - player.balance
+              const raising = mustRaiseFunds(player.id, player.balance, game.board, pendingAmount)
+              const [label, pay] = pending === 'pay_rent'
+                ? [`💸 Pagar renta ƒ${pendingAmount}`, () => { sfx.rent(); confirmRent() }] as const
+                : pending === 'pay_tax'
+                  ? [`🧾 Pagar impuesto ƒ${pendingAmount}`, () => { sfx.tax(); confirmTax() }] as const
+                  : [`💰 Pagar ƒ${pendingAmount}`, () => { sfx.tax(); confirmDebt() }] as const
+              return (
+                <>
+                  {raising && (
+                    <PropertyList
+                      raising game={game} player={player}
+                      title={`Te faltan ƒ${short}: vendé mejoras o hipotecá`}
+                      onSell={sellBuilding} onMortgage={mortgage}
+                    />
+                  )}
+                  <button onClick={pay} disabled={raising} className="btn-primary w-full">
+                    {short > 0 && !raising ? `😔 Declarar quiebra (debés ƒ${pendingAmount})` : label}
+                  </button>
+                </>
+              )
+            })()}
 
             {(pending === 'cosecha' || pending === 'riesgo') && (
               <button onClick={() => { sfx.card(); drawCard() }} className="btn-gold w-full">
-                {pending === 'cosecha' ? '🌾 Robar Tarjeta Cosecha' : '⚡ Robar Tarjeta Riesgo'}
+                {pending === 'cosecha' ? '🌾 Robar Tarjeta Cosecha' : '⚡ Robar Imprevisto'}
               </button>
             )}
 
@@ -654,6 +631,7 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
                   <p className="text-2xl">{pendingCard.icon}</p>
                   <p className="text-bfa-gold-500 font-bold text-sm">{pendingCard.title}</p>
                   <p className="text-bfa-cream/70 text-xs mt-1">{pendingCard.text}</p>
+                  <CardMoneyLine card={pendingCard} mode={mode} />
                 </div>
                 <button onClick={applyCard} className="btn-gold w-full">Aceptar</button>
               </div>
@@ -683,91 +661,18 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
             )}
 
             {pending === 'end' && (() => {
-              // All player-owned properties (incl. station/utility for mortgage)
-              const ownedProps = player.properties
-                .map(id => game.board[id])
-                .filter(sp => sp && (sp.type === 'prop' || sp.type === 'station' || sp.type === 'utility'))
-                .sort((a, b) => a.group - b.group || a.id - b.id)
-
               return (
                 <>
-                  {ownedProps.length > 0 && (
-                    <div className="glass-card p-3 w-full flex flex-col gap-1.5 max-h-64 overflow-y-auto">
-                      <p className="text-bfa-gold-500 font-display text-xs tracking-wider text-center">
-                        🏘️ TUS PROPIEDADES
-                      </p>
-                      {ownedProps.map(sp => {
-                        const lvl = sp.buildings ?? 0
-                        const buildR     = sp.type === 'prop' ? canBuild(sp.id, player.id, game.board, game.players) : { canBuild: false }
-                        const sellR      = sp.type === 'prop' ? canSellBuilding(sp.id, player.id, game.board) : { canDo: false }
-                        const mortR      = canMortgage(sp.id, player.id, game.board)
-                        const unmortR    = canUnmortgage(sp.id, player.id, game.board, game.players)
-                        const stateIcon  = sp.mortgaged ? '🔓' : (lvl >= HOTEL_LEVEL ? '🏨' : lvl > 0 ? '🏠'.repeat(lvl) : '·')
-
-                        return (
-                          <div
-                            key={sp.id}
-                            className={`flex flex-col gap-1 px-2 py-1.5 rounded-lg bg-white/5 border border-white/10 ${
-                              sp.mortgaged ? 'opacity-60' : ''
-                            }`}
-                          >
-                            <div className="flex items-center gap-1.5 text-xs">
-                              <span className="text-bfa-cream/80 truncate flex-1">{sp.name}</span>
-                              <span className="font-mono text-bfa-gold-500 w-14 text-center text-[10px]">{stateIcon}</span>
-                            </div>
-                            <div className="flex gap-1">
-                              {/* Build */}
-                              {buildR.canBuild && (
-                                <button
-                                  onClick={() => {
-                                    sfx.buy(); build(sp.id)
-                                    // If this build creates a hotel (level 5), La Vaquita reacts
-                                    if (lvl + 1 >= HOTEL_LEVEL) showMascot(DIALOGUES.hotel_built())
-                                    if (game.educationalMode && Math.random() < 0.4) showEduTip(EDU_TIPS.build())
-                                  }}
-                                  className="flex-1 px-2 py-1 rounded bg-bfa-green-500/20 hover:bg-bfa-green-500/30 text-bfa-green-300 text-[10px] font-mono"
-                                  title={`Construir por ƒ${sp.hcost}`}
-                                >
-                                  🔨 +ƒ{sp.hcost}
-                                </button>
-                              )}
-                              {/* Sell building */}
-                              {sellR.canDo && (
-                                <button
-                                  onClick={() => sellBuilding(sp.id)}
-                                  className="flex-1 px-2 py-1 rounded bg-white/5 hover:bg-white/10 text-bfa-cream/70 text-[10px] font-mono"
-                                  title={`Vender mejora por ƒ${sellBuildingValue(sp)}`}
-                                >
-                                  💸 -ƒ{sellBuildingValue(sp)}
-                                </button>
-                              )}
-                              {/* Mortgage */}
-                              {mortR.canDo && (
-                                <button
-                                  onClick={() => mortgage(sp.id)}
-                                  className="flex-1 px-2 py-1 rounded bg-bfa-amber/15 hover:bg-bfa-amber/25 text-bfa-amber text-[10px] font-mono"
-                                  title={`Hipotecar por ƒ${mortgageValue(sp)}`}
-                                >
-                                  🏦 +ƒ{mortgageValue(sp)}
-                                </button>
-                              )}
-                              {/* Unmortgage */}
-                              {sp.mortgaged && (
-                                <button
-                                  onClick={() => unmortgage(sp.id)}
-                                  disabled={!unmortR.canDo}
-                                  className="flex-1 px-2 py-1 rounded bg-bfa-gold-500/15 hover:bg-bfa-gold-500/25 disabled:opacity-30 text-bfa-gold-500 text-[10px] font-mono"
-                                  title={`Deshipotecar por ƒ${unmortgageCost(sp)}`}
-                                >
-                                  ✅ -ƒ{unmortgageCost(sp)}
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        )
-                      })}
-                    </div>
-                  )}
+                  <PropertyList
+                    game={game} player={player} title="🏘️ TUS PROPIEDADES"
+                    onSell={sellBuilding} onMortgage={mortgage} onUnmortgage={unmortgage}
+                    onBuild={(spaceId, level) => {
+                      sfx.buy(); build(spaceId)
+                      // If this build creates a hotel (level 5), La Vaquita reacts
+                      if (level + 1 >= HOTEL_LEVEL) showMascot(DIALOGUES.hotel_built())
+                      if (game.educationalMode && Math.random() < 0.4) showEduTip(EDU_TIPS.build())
+                    }}
+                  />
                   {mode === 'multi' && (
                     <button
                       onClick={() => setShowTrade(true)}

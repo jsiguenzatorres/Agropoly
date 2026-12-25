@@ -202,7 +202,14 @@ function Extras({ tokenId }: { tokenId: string }) {
     case 'tractor':
       return <><Cyl p={[0.3, 0.75, 0]} r={0.08} h={0.34} c="#333333" /><Box p={[0, 0.6, 0]} s={[1.0, 0.1, 0.8]} c="#F5C518" /></>
     case 'milpa':
-      return <>{[-1, 0, 1].map(k => <group key={k} position={[k * 0.18, 0.72, 0]} rotation={[0, 0, k * -0.6]}><Ball p={[0, 0, 0]} r={0.26} c="#3E9B3A" s={[0.3, 1, 0.3]} /></group>)}</>
+      // Hojas largas a los lados, espiga dorada arriba y un elote
+      return (
+        <>
+          {[-1, 1].map(k => <group key={k} position={[k * 0.5, 0.1, 0]} rotation={[0, 0, k * -1.0]}><Ball p={[0, 0, 0]} r={0.42} c="#3E9B3A" s={[0.22, 1, 0.22]} /></group>)}
+          {[-1, 0, 1].map(k => <group key={k} position={[k * 0.14, 0.82, 0]} rotation={[0, 0, k * -0.6]}><Cone p={[0, 0, 0]} r={0.06} h={0.42} c="#F2C230" /></group>)}
+          <Ball p={[0.42, 0.34, 0.2]} r={0.2} c="#FFD43B" s={[0.55, 1.2, 0.55]} />
+        </>
+      )
     case 'pez':
       return <><Cone p={[-0.78, 0, 0]} r={0.28} h={0.4} n={4} c="#0E7FB8" /><Cone p={[0, 0.7, 0]} r={0.2} h={0.32} n={4} c="#0E7FB8" /></>
     case 'verduras':

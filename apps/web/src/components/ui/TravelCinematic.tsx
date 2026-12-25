@@ -4,6 +4,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { BOARD_DATA } from '@agropoly/game-engine'
 import { useActiveGame, useActiveGameId, useActiveLastDice } from '../../store/GameModeContext'
 import { useTravelStore } from '../../store/travelStore'
+import { ownerTag } from '../../lib/announcements'
 
 const BoardCinematicScene = lazy(() => import('../three/BoardCinematicScene'))
 
@@ -29,7 +30,10 @@ function path(from: number, to: number): number[] {
   return out.slice(-(MAX_STEPS + 1))
 }
 
-type Trip = { key: number; route: number[]; tokenId: string; name: string } & ReturnType<typeof ambiance>
+type Trip = {
+  key: number; route: number[]; tokenId: string; name: string
+  owners: Record<number, { text: string; own: boolean }>
+} & ReturnType<typeof ambiance>
 
 export function TravelCinematic() {
   const game = useActiveGame()
@@ -64,7 +68,13 @@ export function TravelCinematic() {
       positions.current[p.id] = p.position
       if (newGame || prev === undefined || prev === p.position || p.isAI) continue
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) continue
-      const next = { key: Date.now(), route: path(prev, p.position), tokenId: p.tokenId, name: p.name, ...ambiance(p.position, game.climate) }
+      // Al pasar se ve de quién es cada casilla, sin narrarlo
+      const owners: Trip['owners'] = {}
+      for (const space of game.board) {
+        const tag = ownerTag(space, game.players, p.id)
+        if (tag) owners[space.id] = tag
+      }
+      const next = { key: Date.now(), route: path(prev, p.position), tokenId: p.tokenId, name: p.name, owners, ...ambiance(p.position, game.climate) }
       window.clearTimeout(timer.current)
       setActive(true)
       timer.current = window.setTimeout(() => setTrip(next), rolled ? DICE_SETTLE_MS : 0)
@@ -79,7 +89,7 @@ export function TravelCinematic() {
       <Suspense fallback={null}>
         <BoardCinematicScene
           key={trip.key} route={trip.route} tokenId={trip.tokenId} playerName={trip.name}
-          theme={trip.theme} storm={trip.storm} rainbow={trip.rainbow} onDone={finish}
+          theme={trip.theme} storm={trip.storm} rainbow={trip.rainbow} owners={trip.owners} onDone={finish}
         />
       </Suspense>
       <button

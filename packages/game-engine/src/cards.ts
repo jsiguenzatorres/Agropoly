@@ -31,14 +31,14 @@ export const RIESGO_DECK: Card[] = [
   { id: 'r01', type: 'riesgo', icon: '⛈', title: 'Tormenta tropical',          text: 'Desastre natural. Avanza a Emergencia Climática.',                  effect: { action: 'go_to_jail' } },
   { id: 'r02', type: 'riesgo', icon: '🔥', title: 'Incendio forestal',          text: 'Paga ƒ50 por cada PA y ƒ115 por cada Centro de Servicio.',         effect: { action: 'pay_per_building', house: 50, hotel: 115 } },
   { id: 'r03', type: 'riesgo', icon: '🚑', title: 'Emergencia familiar',        text: 'Gastos médicos urgentes. Paga ƒ150.',                              effect: { action: 'pay', amount: 150 } },
-  { id: 'r04', type: 'riesgo', icon: '📈', title: 'Alza del precio del café',   text: 'Avanza 3 casillas y recibe recompensa.',                            effect: { action: 'move_relative', steps: 3 } },
+  { id: 'r04', type: 'riesgo', icon: '📈', title: 'Alza del precio del café',   text: 'Avanza 3 casillas.',                            effect: { action: 'move_relative', steps: 3 } },
   { id: 'r05', type: 'riesgo', icon: '🐛', title: 'Plaga en cultivos',          text: 'Pérdida del 50% de la cosecha. Paga ƒ200.',                        effect: { action: 'pay', amount: 200 } },
   { id: 'r06', type: 'riesgo', icon: '🔑', title: 'Protección agrícola',        text: 'Tarjeta "Libre de Emergencia". Guárdala.',                         effect: { action: 'jail_free' } },
   { id: 'r07', type: 'riesgo', icon: '💸', title: 'Multa ambiental',            text: 'Infracción a la Ley de Medio Ambiente. Paga ƒ100.',                effect: { action: 'pay', amount: 100 } },
   { id: 'r08', type: 'riesgo', icon: '🌊', title: 'Inundación en parcela',      text: 'Retrocede 4 casillas.',                                            effect: { action: 'move_relative', steps: -4 } },
   { id: 'r09', type: 'riesgo', icon: '🏛', title: 'Subsidio gubernamental',     text: 'Apoyo al sector agrícola. Cobra ƒ100.',                            effect: { action: 'collect', amount: 100 } },
   { id: 'r10', type: 'riesgo', icon: '⚡', title: 'Falla en sistema eléctrico', text: 'Daño a equipos de riego. Paga ƒ75.',                               effect: { action: 'pay', amount: 75 } },
-  { id: 'r11', type: 'riesgo', icon: '🎲', title: 'Oportunidad de mercado',     text: 'Avanza a la propiedad más cercana sin dueño.',                     effect: { action: 'move_relative', steps: 1 } },
+  { id: 'r11', type: 'riesgo', icon: '🎲', title: 'Oportunidad de mercado',     text: 'Avanza a la propiedad más cercana sin dueño.',                     effect: { action: 'move_nearest_unowned' } },
   { id: 'r12', type: 'riesgo', icon: '📉', title: 'Crisis de exportaciones',    text: 'Baja en precios internacionales. Paga ƒ50.',                       effect: { action: 'pay', amount: 50 } },
   { id: 'r13', type: 'riesgo', icon: '🌡', title: 'Ola de calor extremo',       text: 'Afecta toda la producción. Paga ƒ125.',                            effect: { action: 'pay', amount: 125 } },
   { id: 'r14', type: 'riesgo', icon: '🛂', title: 'Inspección sanitaria BFA',   text: 'Todo en orden. Cobra ƒ50.',                                        effect: { action: 'collect', amount: 50 } },
@@ -51,7 +51,7 @@ export const RIESGO_DECK: Card[] = [
   { id: 'r21', type: 'riesgo', icon: '🏪', title: 'Robo en bodega',              text: 'Pérdida de inventario. Paga ƒ110.',                                 effect: { action: 'pay', amount: 110 } },
   { id: 'r22', type: 'riesgo', icon: '🚨', title: 'Restructuración de deuda',    text: 'Banco te otorga mejores condiciones. Cobra ƒ75.',                   effect: { action: 'collect', amount: 75 } },
   { id: 'r23', type: 'riesgo', icon: '🧊', title: 'Helada inesperada',           text: 'Daño a cultivos tempranos. Paga ƒ140.',                             effect: { action: 'pay', amount: 140 } },
-  { id: 'r24', type: 'riesgo', icon: '💼', title: 'Inversor extranjero',         text: 'Interés en tu finca. Cobra ƒ200 de cada jugador.',                  effect: { action: 'collect_from_players', amount: 50 } },
+  { id: 'r24', type: 'riesgo', icon: '💼', title: 'Inversor extranjero',         text: 'Interés en tu finca. Cobra ƒ50 de cada jugador.',                  effect: { action: 'collect_from_players', amount: 50 } },
 ]
 
 export function shuffle<T>(deck: T[]): T[] {

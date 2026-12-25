@@ -13,9 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 9
+      - uses: pnpm/action-setup@v4   # la versión sale de packageManager en package.json
 
       - uses: actions/setup-node@v4
         with:
@@ -27,16 +25,18 @@ jobs:
 
       - name: Typecheck all packages
         run: pnpm -r typecheck
-        continue-on-error: true   # remove once preexisting warnings in rules.ts are cleaned
+
+      - name: Lint web
+        run: pnpm --filter @agropoly/web lint
 
       - name: Run unit tests
-        run: pnpm --filter @agropoly/game-engine test
+        run: pnpm -r test
 
       - name: Build web
         run: pnpm --filter @agropoly/web build
 
       - name: Build server
-        run: pnpm --filter @agropoly/server build || true
+        run: pnpm --filter @agropoly/server build
 
   e2e:
     name: E2E Smoke (Playwright)
@@ -45,9 +45,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 9
+      - uses: pnpm/action-setup@v4   # la versión sale de packageManager en package.json
 
       - uses: actions/setup-node@v4
         with:

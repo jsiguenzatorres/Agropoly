@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useGameStore } from '../store/gameStore'
 import { useMultiplayerStore } from '../store/multiplayerStore'
@@ -31,6 +31,9 @@ import { setMeasuredLow } from '../lib/device-tier'
 import { track } from '../lib/analytics'
 import { prefetchVoices } from '../lib/voice-player'
 import { TravelCinematic } from '../components/ui/TravelCinematic'
+import { AuctionStage } from '../components/ui/AuctionStage'
+import { TurnAnnouncer } from '../components/ui/TurnAnnouncer'
+import { usePresentationStore } from '../store/presentationStore'
 
 const GameScene = lazy(() => import('../components/three/GameScene'))
 
@@ -118,13 +121,22 @@ export function Component() {
   const lastDiceKey = useRef<string>('')
   const [activeRoll, setActiveRoll] = useState<{ d1: number; d2: number; key: string } | null>(null)
   useEffect(() => {
-    if (!dice) return
+    // Sin dados (cambio de turno): la próxima tirada se anima aunque repita los mismos números
+    if (!dice) { lastDiceKey.current = ''; return }
     const key = `${dice.d1}-${dice.d2}-${Date.now()}`
     if (lastDiceKey.current === '' || lastDiceKey.current.split('-').slice(0, 2).join('-') !== `${dice.d1}-${dice.d2}`) {
       lastDiceKey.current = key
       setActiveRoll({ d1: dice.d1, d2: dice.d2, key })
     }
   }, [dice?.d1, dice?.d2]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Mientras ruedan los dados o corre la intro, narradores y computadora esperan
+  const setBusy = usePresentationStore(s => s.setBusy)
+  const endRoll = useCallback(() => setActiveRoll(null), [])
+  const endIntro = useCallback(() => setShowIntro(false), [])
+  useEffect(() => { setBusy('dice', !!activeRoll) }, [activeRoll, setBusy])
+  useEffect(() => { setBusy('intro', showIntro, Infinity) }, [showIntro, setBusy])
+  useEffect(() => () => usePresentationStore.getState().reset(), [])
 
   // Voces grabadas: se bajan una vez por sesión al empezar la partida (si hay conexión y no hay ahorro de datos)
   useEffect(() => {
@@ -153,7 +165,7 @@ export function Component() {
   return (
     <GameModeProvider mode={mode}>
       <div className="w-screen h-screen bg-bfa-deep overflow-hidden relative">
-        {showIntro && <StoryIntro players={game.players} onDone={() => setShowIntro(false)} />}
+        {showIntro && <StoryIntro players={game.players} onDone={endIntro} />}
         {/* Canvas: full bleed on desktop, vertically constrained on mobile so the board
             sits between the scoreboard (top) and action panel (bottom) without gaps */}
         <div ref={boardRef} className="absolute inset-x-0 top-12 bottom-44 sm:inset-0">
@@ -185,10 +197,12 @@ export function Component() {
             key={activeRoll.key}
             d1={activeRoll.d1}
             d2={activeRoll.d2}
-            onDone={() => setActiveRoll(null)}
+            onDone={endRoll}
           />
         )}
         <TravelCinematic />
+        <AuctionStage mode={mode} />
+        <TurnAnnouncer mode={mode} />
         <VictoryScreen mode={mode} />
       </div>
     </GameModeProvider>

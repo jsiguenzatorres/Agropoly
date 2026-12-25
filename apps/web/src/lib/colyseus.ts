@@ -1,7 +1,8 @@
 import { Client, Room } from 'colyseus.js'
 import { isRoomCode, normalizeRoomCode, type ChatMode } from './mp-logic'
+import { WS_URL } from './server-url'
 
-const SERVER_URL = import.meta.env.VITE_COLYSEUS_URL ?? 'ws://localhost:2567'
+const SERVER_URL = WS_URL
 const ROOM_NAME = 'game_room'
 
 let _client: Client | null = null
@@ -18,6 +19,8 @@ export interface RoomJoinOptions {
   /** Solo al crear la sala: 0 = sin límite; si no, 30–180 s. */
   turnSeconds?: number
   chatMode?: ChatMode
+  /** Solo al crear la sala: turnos por jugador; 0 = sin límite. */
+  turnLimit?: number
 }
 
 export async function createRoom(opts: RoomJoinOptions): Promise<Room> {

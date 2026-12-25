@@ -31,11 +31,13 @@ export default defineConfig({
       workbox: {
         // Precache app shell + Three.js (large bundle worth caching)
         globPatterns: ['**/*.{js,css,html,svg,png,webp,woff,woff2,hdr}'],
+        // El juego está en español: esos alfabetos no hace falta guardarlos para jugar sin conexión
+        globIgnores: ['**/*-{cyrillic,cyrillic-ext,vietnamese}-*'],
         // The /game chunk is ~2.2 MB (default limit is 2 MiB): without this the
         // build fails and the game would not be playable offline.
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         // Don't try to cache the WebSocket / Colyseus endpoints
-        navigateFallbackDenylist: [/^\/colyseus/, /^\/api/, /^\/voices\//],
+        navigateFallbackDenylist: [/^\/colyseus/, /^\/api/, /^\/health/, /^\/voices\//],
         runtimeCaching: [
           // Voces grabadas de las mascotas (opcionales, ≤400 KB): se guardan al jugar y quedan offline.
           {
@@ -64,19 +66,6 @@ export default defineConfig({
               networkTimeoutSeconds: 4,
               cacheableResponse: { statuses: [200] },
               expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 30 },
-            },
-          },
-          {
-            urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/,
-            handler: 'StaleWhileRevalidate',
-            options: { cacheName: 'google-fonts-stylesheets' },
-          },
-          {
-            urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'google-fonts-webfonts',
-              expiration: { maxAgeSeconds: 60 * 60 * 24 * 365 },
             },
           },
         ],

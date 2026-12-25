@@ -70,6 +70,8 @@ export class GameStateSchema extends Schema {
   @type('number')          currentPlayerIndex = 0
   @type('number')          turnCount          = 0
   @type('number')          doublesCount       = 0
+  @type('number')          turnLimit          = 0            // turnos por jugador; 0 = sin límite
+  @type('number')          round              = 1
   @type('number')          pendingAmount      = 0
   @type('boolean')         educationalMode    = false
   @type('string')          winnerId           = ''
@@ -89,6 +91,7 @@ export class GameStateSchema extends Schema {
   @type(TradeOfferSchema)  tradeOffer         = new TradeOfferSchema()
   @type('boolean')         hasTradeOffer      = false
   @type('string')          climate            = 'sol'   // sol | lluvia | tormenta | arcoiris
+  @type('number')          climateAge         = 0       // tiradas que lleva este clima
 
   @type([PlayerState])     players            = new ArraySchema<PlayerState>()
   @type([BoardSpaceState]) board              = new ArraySchema<BoardSpaceState>()

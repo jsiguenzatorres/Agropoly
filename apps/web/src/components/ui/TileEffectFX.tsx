@@ -30,9 +30,9 @@ interface Burst {
 }
 
 const EMOJIS_BY_KIND: Record<Burst['kind'], string[]> = {
-  cosecha:  ['🌽', '🌾', '🌱', '🪙'],
+  cosecha:  ['🌽', '🌾', '🌱', '💰'],
   riesgo:   ['⚡', '⛈', '💥'],
-  go:       ['✨', '🪙', '🌟', '💰'],
+  go:       ['✨', '💵', '🌟', '💰'],
   tax:      ['💸', '🧾'],
   jail:     ['⚡', '🚨', '⛓'],
   prop:     ['✨', '⭐'],

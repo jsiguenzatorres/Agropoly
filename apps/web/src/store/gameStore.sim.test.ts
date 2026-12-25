@@ -23,7 +23,8 @@ const MAX_STEPS = 100_000   // una partida normal usa ~1.000; si llega aquí est
 
 test('30 partidas completas IA vs IA terminan y mantienen el estado consistente', async () => {
   const { useGameStore } = await import('./gameStore')
-  const { aiShouldBuy, aiBuildPicks, aiAuctionBid } = await import('../lib/ai')
+  const { aiShouldBuy, aiBuildPicks, aiAuctionBid, aiUnmortgagePicks } = await import('../lib/ai')
+  const { mustRaiseFunds, fundingPlan, raisableCash } = await import('@agropoly/game-engine')
   const diffs = ['easy', 'hard', 'expert'] as const
   const tokens = ['mazorca', 'cafetal', 'vaca', 'tractor'] as const
   const problems: string[] = []
@@ -53,12 +54,30 @@ test('30 partidas completas IA vs IA terminan y mantienen el estado consistente'
       switch (st.pending) {
         case 'roll': st.rollDice(); break
         case 'buy': if (space && aiShouldBuy(player, space, game.board)) st.confirmBuy(); else st.skipBuy(); break
-        case 'pay_rent': st.confirmRent(); break
-        case 'pay_tax': st.confirmTax(); break
+        case 'pay_rent': case 'pay_tax': case 'pay_debt': {
+          if (mustRaiseFunds(player.id, player.balance, game.board, st.pendingAmount)) {
+            for (const step of fundingPlan(player.id, player.balance, game.board, st.pendingAmount)) {
+              if (step.type === 'sell') useGameStore.getState().sellBuilding(step.spaceId)
+              else useGameStore.getState().mortgage(step.spaceId)
+            }
+          }
+          const ready = useGameStore.getState()
+          const me = ready.game!.players[ready.game!.currentPlayerIndex]
+          // Nadie quiebra si vendiendo o hipotecando le alcanzaba
+          const couldPay = me.balance + raisableCash(me.id, ready.game!.board) >= ready.pendingAmount
+          if (ready.pending === 'pay_rent') ready.confirmRent()
+          else if (ready.pending === 'pay_tax') ready.confirmTax()
+          else ready.confirmDebt()
+          if (couldPay && useGameStore.getState().game!.players.find(p => p.id === me.id)!.bankrupt) {
+            problems.push(`partida ${n}: ${me.name} quebró aunque podía pagar`)
+          }
+          break
+        }
         case 'cosecha': case 'riesgo': st.drawCard(); break
         case 'apply_card': st.applyCard(); break
         case 'jail_choice': if (player.jailFreeCards > 0) st.useJailFreeCard(); else st.rollForJail(); break
         case 'end': {
+          aiUnmortgagePicks(player, game.board).forEach(id => useGameStore.getState().unmortgage(id))
           for (let k = 0; k < 20; k++) {
             const cur = useGameStore.getState().game!
             const picks = aiBuildPicks(cur.players[cur.currentPlayerIndex], cur.board, cur.players)

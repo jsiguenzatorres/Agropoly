@@ -36,6 +36,7 @@ export function Component() {
     queryKey: ['historias'],
     queryFn:  listHistorias,
     staleTime: 5 * 60 * 1000,
+    networkMode: 'always',   // sin conexión igual se muestran las historias de la app
   })
 
   const [activeMascota, setActiveMascota] = useState<string | null>(null)
@@ -98,8 +99,8 @@ function ChapterPicker({ historias, onPick }: { historias: Historia[]; onPick: (
   return (
     <>
       <p className="text-bfa-cream/60 text-sm sm:text-base mb-6 max-w-2xl">
-        Cada mascota representa un rubro real del agro salvadoreño y un producto BFA que lo respalda.
-        Tocá un capítulo para conocer su historia, sus desafíos y cómo el banco le acompaña.
+        Gente y pequeños negocios que cumplen sus metas ahorrando, usando bien su dinero y apoyándose en el BFA.
+        Las historias de personas son ficticias, creadas para aprender. Tocá una para conocerla.
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {historias.map(h => (
@@ -108,7 +109,7 @@ function ChapterPicker({ historias, onPick }: { historias: Historia[]; onPick: (
             onClick={() => onPick(h.mascotaId)}
             className="glass-card p-5 text-left hover:bg-white/10 transition-colors border border-white/10 hover:border-bfa-gold-500/40"
           >
-            <div className="text-5xl mb-2">{MASCOT_EMOJI[h.mascotaId] ?? '🌱'}</div>
+            <div className="text-5xl mb-2">{h.emoji ?? MASCOT_EMOJI[h.mascotaId] ?? '🌱'}</div>
             <h3 className="font-display font-bold text-bfa-gold-500 text-lg mb-1">{h.nombre}</h3>
             <p className="text-bfa-cream/70 text-xs uppercase tracking-wider font-mono mb-2">{h.rubro}</p>
             <p className="text-bfa-cream/80 text-sm italic line-clamp-2">{h.saludo}</p>
@@ -134,7 +135,7 @@ interface ChapterProps {
 function Chapter({ historia, sceneIdx, setSceneIdx, onBackToList, onPrevChapter, onNextChapter }: ChapterProps) {
   const sceneKey = SCENES[sceneIdx]
   const mascot   = mascotForToken(historia.mascotaId.replace('don_cafe', 'cafe').replace('la_vaquita', 'vaca').replace('don_fomento', 'tractor').replace('la_canche', 'milpa').replace('la_tormenta', 'pez').replace('maicita', 'maiz'))
-  const emoji    = MASCOT_EMOJI[historia.mascotaId] ?? '🌱'
+  const emoji    = historia.emoji ?? MASCOT_EMOJI[historia.mascotaId] ?? '🌱'
 
   const contentRef = useRef<HTMLDivElement>(null)
 
@@ -191,13 +192,13 @@ function Chapter({ historia, sceneIdx, setSceneIdx, onBackToList, onPrevChapter,
 
       {/* Navigation */}
       <div className="flex items-center justify-between mt-6 pt-4 border-t border-white/10 gap-2">
-        <button onClick={onPrevChapter} className="btn-secondary text-xs sm:text-sm">← Mascota anterior</button>
+        <button onClick={onPrevChapter} className="btn-secondary text-xs sm:text-sm">← Anterior</button>
         <div className="flex gap-2">
           <button onClick={prevScene}  disabled={sceneIdx === 0}                   className="btn-secondary text-xs sm:text-sm disabled:opacity-30">‹ Escena</button>
           <span className="text-bfa-cream/40 text-xs font-mono self-center min-w-[40px] text-center">{sceneIdx + 1}/{SCENES.length}</span>
           <button onClick={nextScene}  disabled={sceneIdx === SCENES.length - 1}   className="btn-secondary text-xs sm:text-sm disabled:opacity-30">Escena ›</button>
         </div>
-        <button onClick={onNextChapter} className="btn-gold text-xs sm:text-sm">Siguiente mascota →</button>
+        <button onClick={onNextChapter} className="btn-gold text-xs sm:text-sm">Siguiente →</button>
       </div>
 
       {historia.pendingReview && (
@@ -335,7 +336,7 @@ function narrate(historia: Historia, scene: SceneKey) {
     scene === 'bfa'        ? `${historia.bfaProducto}. ${historia.bfaDescripcion}` :
     scene === 'reto'       ? historia.retoJugador :
     ''
-  if (text) setTimeout(() => speak(text, { rate: 1.0 }), 250)
+  if (text) setTimeout(() => speak(text, { rate: 1.0, mascot: historia.narrador ?? historia.mascotaId }), 250)
 }
 
 function CenteredMsg({ msg }: { msg: string }) {

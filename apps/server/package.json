@@ -2,10 +2,11 @@
   "name": "@agropoly/server",
   "private": true,
   "version": "0.1.0",
+  "files": ["src", "tsconfig.json"],
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc -p tsconfig.build.json",
-    "start": "node dist/index.js",
+    "start": "tsx src/index.ts",
     "typecheck": "tsc --noEmit",
     "clean": "rm -rf dist .turbo",
     "test": "vitest run"
@@ -26,13 +27,13 @@
     "elevenlabs": "^1.8.0",
     "hono": "^4.6.5",
     "ioredis": "^5.4.1",
+    "tsx": "^4.19.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^22.0.0",
     "drizzle-kit": "^0.31.10",
-    "tsx": "^4.19.0",
     "typescript": "^5.5.0",
     "vitest": "^2"
   }

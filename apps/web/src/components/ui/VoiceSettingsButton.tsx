@@ -4,7 +4,7 @@
 // with step-by-step instructions to install a Latin Spanish voice per OS.
 
 import { useEffect, useState } from 'react'
-import { listVoices, speak, isSpeechSupported } from '../../lib/speech'
+import { listVoices, speak, isSpeechSupported, currentVoice } from '../../lib/speech'
 
 type VoiceStatus = 'latin' | 'spain' | 'fallback' | 'none' | 'unsupported'
 
@@ -26,15 +26,14 @@ function readCurrentVoice(): CurrentVoice {
   if (!isSpeechSupported()) {
     return { name: null, lang: null, isSpanish: false, status: 'unsupported' }
   }
-  // Read what speech.ts decided on — exposed via __speech.current() in dev/preview
-  const w = window as unknown as { __speech?: { current?: () => Record<string, unknown> } }
-  const cur = w.__speech?.current?.()
-  if (!cur || !cur.active) {
+  // Read what speech.ts decided on
+  const cur = currentVoice()
+  if (!cur.active) {
     return { name: null, lang: null, isSpanish: false, status: 'none' }
   }
-  const name     = String(cur.active)
-  const lang     = String(cur.lang ?? '')
-  const isSpanish = !!cur.isSpanish
+  const name     = cur.active
+  const lang     = cur.lang.replace('_', '-')
+  const isSpanish = cur.isSpanish
   let status: VoiceStatus
   if (!isSpanish) status = 'fallback'
   else if (LATIN_LANGS.has(lang)) status = 'latin'
