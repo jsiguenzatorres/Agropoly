@@ -16,6 +16,7 @@ import analytics from './api/analytics'
 import historias from './api/historias'
 import rooms from './api/rooms'
 import { GameRoom } from './rooms/GameRoom'
+import { pickRoomToClose } from './rooms/room-logic'
 import { guardMatchmaking, isAllowedOrigin } from './lib/http-guards'
 import { pickIp } from './lib/client-ip'
 import { createFlood, isSaneMessage } from './lib/message-guard'
@@ -228,25 +229,61 @@ describe('mensajes de las salas', () => {
 })
 
 describe('cupo de salas', () => {
-  const makeRoom = (id: string) => {
+  const makeRoom = (id: string, openerIp?: string) => {
     const room = new GameRoom() as any
     room.roomId = id
     room.listing = { metadata: {}, save: async () => {}, updateOne: async () => {} }
     room.disconnect = vi.fn(async () => {})
-    room.onCreate({})
+    room.onCreate({ openerIp })
     return room
   }
-  const from = (ip: string) => ({ headers: { 'x-real-ip': ip }, socket: { remoteAddress: '127.0.0.1' } })
 
   it('una dirección no puede ocupar todas, y al cerrarse una se libera su lugar', () => {
-    const open = Array.from({ length: 60 }, (_, i) => makeRoom(`IP${i}`))
-    for (const room of open) expect(room.onAuth({}, {}, from('8.8.8.8'))).toBe(true)
-    expect(() => makeRoom('IP60').onAuth({}, {}, from('8.8.8.8'))).toThrow()
-    expect(makeRoom('OTRA').onAuth({}, {}, from('9.9.9.9'))).toBe(true)
-    // Los que entran a una sala ya abierta no gastan cupo
-    expect(open[0].onAuth({}, {}, from('8.8.8.8'))).toBe(true)
+    const open = Array.from({ length: 60 }, (_, i) => makeRoom(`IP${i}`, '8.8.8.8'))
+    expect(() => makeRoom('IP60', '8.8.8.8')).toThrow('desde tu conexión')
+    expect(() => makeRoom('OTRA', '9.9.9.9')).not.toThrow()
     open[0].onDispose()
-    expect(makeRoom('IP61').onAuth({}, {}, from('8.8.8.8'))).toBe(true)
+    expect(() => makeRoom('IP61', '8.8.8.8')).not.toThrow()
+    for (const room of open) room.onDispose()
+  })
+
+  it('con el servidor lleno cede lugar quien más salas tiene', () => {
+    const now = 1_000_000
+    const slot = (ip: string, over = {}) => ({ ip, createdAt: 0, lastUse: 0, inPlay: false, ...over })
+    const many = (ip: string, n: number, over = {}) => Array.from({ length: n }, () => slot(ip, over))
+    const attack = [...many('a', 55), ...many('b', 56), ...many('c', 55, { inPlay: true })]
+    const school = many('aula', 20, { inPlay: true })
+    const alone = slot('casa')
+    // El que recién llega entra a costa del que más acapara, no del aula ni del que tiene una sola
+    expect(pickRoomToClose([...attack, ...school, alone], 'nuevo', now)?.ip).toBe('b')
+    // El atacante no puede seguir sumando a costa de otros con menos que él
+    expect(pickRoomToClose([...many('a', 55), ...many('b', 55), ...school, alone], 'a', now)).toBeNull()
+    // Dentro de la misma conexión se cierra primero la que no está jugando, y la más quieta
+    const quiet = slot('a', { lastUse: 5 })
+    expect(pickRoomToClose([...many('a', 30, { inPlay: true }), slot('a', { lastUse: 9 }), quiet], 'nuevo', now)).toBe(quiet)
+    // Muchas conexiones con pocas salas cada una: cae la que lleva más tiempo sin usarse
+    const swarm = Array.from({ length: 40 }, (_, i) => many(`e${i}`, 12, { lastUse: 100 })).flat()
+    expect(pickRoomToClose([...swarm, ...many('aula', 15, { lastUse: 900 })], 'nuevo', now)?.ip).toMatch(/^e/)
+    // A un aula no se le corta una partida en curso, ni a nadie su única sala
+    expect(pickRoomToClose([...school, ...'xyz'.split('').map(ip => slot(ip))], 'nuevo', now)).toBeNull()
+    // Recién creadas no: todavía no terminó de conectarse quien la abrió
+    expect(pickRoomToClose(many('a', 30, { createdAt: now - 1000 }), 'nuevo', now)).toBeNull()
+  })
+
+  it('una partida se gana su lugar con jugadas de personas, no con dos pestañas abiertas', () => {
+    const room = makeRoom('REAL', '8.8.8.8')
+    const [a, b] = ['a', 'b'].map(id => { const c = { sessionId: id, send: vi.fn() }; room.onJoin(c, { name: id }); return c })
+    room.onMessageHandlers.start_game(a)
+    expect(room.inPlay()).toBe(false)
+    room.state.players.forEach((p: any) => { p.connected = false })
+    room.state.players[1].connected = true
+    for (let i = 1; i < 60; i++) room.tick(Date.now() + i * 2000)      // el piloto juega por el ausente
+    expect(room.moves).toBe(0)
+    room.state.players.forEach((p: any) => { p.connected = true })
+    const steps = ['roll_dice', 'skip_buy', 'confirm_rent', 'confirm_tax', 'confirm_debt', 'draw_card', 'apply_card', 'pass_auction', 'roll_for_jail', 'end_turn']
+    for (let i = 0; i < 20; i++) for (const c of [a, b]) for (const step of steps) room.onMessageHandlers[step](c)
+    expect(room.moves).toBeGreaterThan(10)
+    expect(room.inPlay()).toBe(true)
   })
 
   it('se cierra la sala en la que nadie hace nada, sin regalar una victoria', () => {

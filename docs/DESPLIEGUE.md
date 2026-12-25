@@ -61,6 +61,8 @@ El marcador público cuenta solo las partidas en línea de 5 minutos y 20 turnos
 
 Los topes por dirección son holgados porque un aula suele salir a Internet por una sola: 60 salas abiertas a la vez y 100 creadas cada 10 minutos (`GameRoom.ts` y `http-guards.ts`).
 
+Con las 500 salas ocupadas nadie se queda afuera: se cierra una de la conexión que más tiene, empezando por la que lleva más tiempo sin usarse. A una conexión con 20 salas o menos nunca se le corta una partida en la que haya gente jugando, y a quien tiene una sola no se la quita nadie (`pickRoomToClose` en `room-logic.ts`).
+
 ## Lo que falta
 
 | # | Tarea | Escenario | Quién / modelo |

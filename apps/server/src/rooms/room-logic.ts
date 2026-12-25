@@ -204,3 +204,43 @@ export function rematchReady(votes: readonly string[], connectedPlayerIds: reado
   if (connectedPlayerIds.length < 2) return false
   return connectedPlayerIds.every(id => votes.includes(id))
 }
+
+// ── Reparto de salas cuando el servidor está lleno ───────────────────────────
+
+export interface RoomSlot {
+  ip: string          // desde dónde se abrió
+  createdAt: number
+  lastUse: number     // última jugada de una persona, o última vez que entró alguien
+  inPlay: boolean     // partida en curso con jugadas de personas (ver isInPlay)
+}
+
+const NEWBORN_MS = 3000
+const IN_PLAY_MS = 3 * 60_000
+const IN_PLAY_MOVES = 10
+/** Hasta aquí llega un aula entera: a esa conexión no se le corta una partida en curso. */
+export const SPARED_ROOMS = 20
+
+/**
+ * ¿Hay gente jugando de verdad? No alcanza con dos pestañas conectadas ni con los turnos que
+ * avanza el piloto automático: cuentan las jugadas válidas que mandó alguien.
+ */
+export const isInPlay = (connected: number, moves: number, lastUse: number, now: number): boolean =>
+  connected >= 2 && moves >= IN_PLAY_MOVES && now - lastUse < IN_PLAY_MS
+
+/**
+ * Qué sala cerrar para que entre una nueva. Sale de la conexión que MÁS salas tiene, y solo si aun
+ * así le quedan al menos tantas como a quien pide: quien quiera llenar el servidor desde varias
+ * conexiones se quita lugar a sí mismo. Entre las que tienen pocas (hasta SPARED_ROOMS) da igual
+ * cuántas sean: se cierra la que lleva más tiempo sin usarse. null = ninguna, no se abre otra.
+ */
+export function pickRoomToClose<T extends RoomSlot>(rooms: Iterable<T>, openerIp: string, now: number): T | null {
+  const all = [...rooms]
+  const count = new Map<string, number>()
+  for (const r of all) count.set(r.ip, (count.get(r.ip) ?? 0) + 1)
+  const held = (r: T) => count.get(r.ip)!
+  const weight = (r: T) => Math.max(held(r), SPARED_ROOMS)
+  const mine = (count.get(openerIp) ?? 0) + 1
+  return all
+    .filter(r => held(r) > mine && now - r.createdAt >= NEWBORN_MS && !(r.inPlay && held(r) <= SPARED_ROOMS))
+    .sort((a, b) => weight(b) - weight(a) || Number(a.inPlay) - Number(b.inPlay) || a.lastUse - b.lastUse)[0] ?? null
+}
