@@ -31,7 +31,7 @@ const STEPS: Step[] = [
   {
     mascot: 'maicita',
     title: 'Bonus: Modo Educativo',
-    body: 'Activá el "Modo Educativo BFA" en el lobby. Vas a aprender conceptos financieros reales mientras jugás: rentabilidad, apalancamiento, diversificación, y más. ¡Es divertido y útil!',
+    body: 'Viene encendido y lo podés apagar en el lobby. Te voy a preguntar justo cuando una jugada tenga algo que enseñar, y al final vas a ver tu finca en tres decisiones: qué hiciste y qué pasó después.',
   },
 ]
 

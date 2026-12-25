@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { useGameStore } from '../../store/gameStore'
 import { useMultiplayerStore } from '../../store/multiplayerStore'
 import { usePresentationStore } from '../../store/presentationStore'
+import { LearningReport } from './LearningReport'
 
 // Botón para salir de la partida y cierre para quien quiebra (que si no, solo se queda mirando).
 
@@ -18,6 +19,10 @@ export function ExitGame({ mode }: { mode: 'solo' | 'multi' }) {
   // El aviso de quiebra espera a que terminen los dados, la ficha y las tarjetas
   const animating = usePresentationStore(s => s.busy.some(k => k !== 'exit'))
   const showBankrupt = bankrupt && !watching && !animating && !asking
+  // Quebrar es cuando más se aprende, y muchos se van sin ver el final: el cierre también sale aquí
+  const soloEdu = useGameStore(s => !!s.game?.educationalMode)
+  const multiEdu = useMultiplayerStore(s => !!s.game?.educationalMode)
+  const withReport = showBankrupt && (mode === 'multi' ? multiEdu : soloEdu)
 
   useEffect(() => { if (!bankrupt) setWatching(false) }, [bankrupt])
 
@@ -44,8 +49,8 @@ export function ExitGame({ mode }: { mode: 'solo' | 'multi' }) {
       </button>
 
       {open && createPortal(
-        <div className="fixed inset-0 z-[80] flex items-center justify-center p-6 bg-black/70" role="dialog" aria-modal="true">
-          <div className="glass-card w-full max-w-xs p-5 flex flex-col gap-3 text-center">
+        <div className="fixed inset-0 z-[80] flex items-center justify-center p-6 bg-black/70 overflow-y-auto" role="dialog" aria-modal="true">
+          <div className={`glass-card w-full ${withReport ? 'max-w-md' : 'max-w-xs'} my-auto p-5 flex flex-col gap-3 text-center`}>
             <p className="font-display text-bfa-gold-500 text-lg">
               {asking ? '¿Salir de la partida?' : '😔 Quebraste'}
             </p>
@@ -56,6 +61,7 @@ export function ExitGame({ mode }: { mode: 'solo' | 'multi' }) {
                   : 'Se pierde el avance de esta partida.'
                 : 'Tus propiedades cambiaron de manos. Podés quedarte a ver cómo termina o empezar otra.'}
             </p>
+            {withReport && <LearningReport mode={mode} />}
             {asking ? (
               <>
                 <button type="button" data-testid="exit-confirm" onClick={leave} className="btn-primary w-full">Sí, salir</button>

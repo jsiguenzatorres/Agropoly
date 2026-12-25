@@ -58,13 +58,25 @@ export function setAnalyticsContext(ctx: { sessionId?: string | null; userName?:
 }
 
 export function track(type: string, payload?: Record<string, unknown>) {
-  const event: AnalyticsEvent = {
+  enqueue({
     ts:        Date.now(),
     sessionId: context.sessionId ?? null,
     userName:  context.userName ?? null,
     type,
     payload:   payload ?? null,
-  }
+  })
+}
+
+/**
+ * Lo que alguien sabe o decidió se envía sin nombre ni partida, y con la hora redondeada, para que no se
+ * pueda unir con el resultado de la partida, que sí lleva nombre. Juegan menores de edad.
+ */
+export function trackAnonymous(type: string, payload: Record<string, unknown>) {
+  const now = Date.now()
+  enqueue({ ts: now - now % 3_600_000, sessionId: null, userName: null, type, payload })
+}
+
+function enqueue(event: AnalyticsEvent) {
   buffer.push(event)
   persistBuffer()
   if (buffer.length >= MAX_BUFFER) {

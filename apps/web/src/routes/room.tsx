@@ -4,6 +4,8 @@ import { useMultiplayerStore } from '../store/multiplayerStore'
 import { ReconnectBanner } from '../components/ui/MultiStatus'
 import { extractRoomRef, isRoomCode, roomShareUrl, whatsappShareLink } from '../lib/mp-logic'
 import { copyText } from '../lib/clipboard'
+import { KnowledgeCheck } from '../components/ui/KnowledgeCheck'
+import { useLearningStore } from '../store/learningStore'
 
 export function Component() {
   const { roomId } = useParams<{ roomId: string }>()
@@ -18,6 +20,11 @@ export function Component() {
   const turnSeconds = useMultiplayerStore(s => s.turnSeconds)
   const chatMode    = useMultiplayerStore(s => s.chatMode)
   const turnLimit   = useMultiplayerStore(s => s.turnLimit)
+  const mySessionId = useMultiplayerStore(s => s.mySessionId)
+  const person      = useLearningStore(s => s.person)
+  const asked       = useLearningStore(s => s.asked)
+  const saveBefore  = useLearningStore(s => s.saveBefore)
+  const [checking, setChecking] = useState(false)
   const [copied, setCopied] = useState(false)
   const [manualLink, setManualLink] = useState('')   // si el navegador no deja copiar
 
@@ -38,6 +45,8 @@ export function Component() {
   const code = roomCode || roomId || ''
   const origin = typeof window !== 'undefined' ? window.location.origin : ''
   const canStart = isHost && players.length >= 2
+  const myName = players.find(p => p.id === mySessionId)?.name
+  const offerCheck = !!game?.educationalMode && !!myName && !(asked && person === myName)
 
   return (
     <div className="min-h-screen bg-bfa-dark flex flex-col items-center justify-center p-6">
@@ -104,6 +113,19 @@ export function Component() {
             )}
           </div>
         </div>
+
+        {offerCheck && (
+          <button type="button" onClick={() => setChecking(true)} className="btn-secondary text-sm" data-testid="open-before-check">
+            🧠 Mientras esperás: 5 preguntas
+          </button>
+        )}
+        {checking && myName && (
+          <KnowledgeCheck
+            moment="before"
+            onAnswered={answers => saveBefore(myName, answers)}
+            onClose={() => setChecking(false)}
+          />
+        )}
 
         {isHost ? (
           <button onClick={startGame} disabled={!canStart} className="btn-gold mt-2">

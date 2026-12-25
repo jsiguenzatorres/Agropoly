@@ -1,7 +1,7 @@
 import type { Card } from './types'
 
 export const COSECHA_DECK: Card[] = [
-  { id: 'c01', type: 'cosecha', icon: '💰', title: 'Crédito BFA aprobado',      text: 'Recibes crédito de inversión. Cobra ƒ200.',                          effect: { action: 'collect', amount: 200 } },
+  { id: 'c01', type: 'cosecha', icon: '💰', title: 'Meta de ahorro cumplida',   text: 'Guardaste un poco de cada cosecha. Cobra ƒ200.',                     effect: { action: 'collect', amount: 200 } },
   { id: 'c02', type: 'cosecha', icon: '🏆', title: 'Primer lugar en cosecha',   text: 'Ganaste el concurso agrícola. Cobra ƒ100.',                         effect: { action: 'collect', amount: 100 } },
   { id: 'c03', type: 'cosecha', icon: '🌾', title: 'Buena cosecha de maíz',     text: 'Excelente temporada. Cobra ƒ150.',                                  effect: { action: 'collect', amount: 150 } },
   { id: 'c04', type: 'cosecha', icon: '🐄', title: 'Venta de ganado exitosa',   text: 'Vendiste el hato a buen precio. Cobra ƒ175.',                       effect: { action: 'collect', amount: 175 } },

@@ -154,6 +154,7 @@ export function Component() {
           <div className="flex flex-col gap-3 mt-4 w-72">
             {[
               { label: 'Nueva Partida',     gold: true,  onClick: () => navigate('/lobby') },
+              { label: '🎓 Aprende Educación Financiera BFA', gold: false, onClick: () => navigate('/aprende') },
               { label: '📖 Cómo Jugar',     gold: false, onClick: () => setShowRules(true) },
               { label: '🌽 Reto del Día', gold: false, onClick: () => navigate('/reto') },
               { label: '🌾 Historias del Campo', gold: false, onClick: () => navigate('/historias') },

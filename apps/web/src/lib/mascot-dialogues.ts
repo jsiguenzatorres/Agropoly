@@ -47,9 +47,9 @@ export const DIALOGUES = {
   ]),
 
   buy: (): MascotLine => pick([
-    { id: 'maicita',     text: '¡Comprá esa propiedad! ¡Va a rendir un montón!', mood: 'excited' },
-    { id: 'don_fomento', text: 'Invertir en tierra siempre vale la pena.',       mood: 'happy' },
-    { id: 'maicita',     text: '¡No la dejés ir! ¡Es una buena inversión!',     mood: 'excited' },
+    { id: 'maicita',     text: '¡Mirá esa propiedad! Si te alcanza, puede rendir.', mood: 'excited' },
+    { id: 'don_fomento', text: 'La tierra puede producir. Fijate cuánto te queda.',       mood: 'happy' },
+    { id: 'maicita',     text: '¿Comprar o guardar? ¡Vos decidís!',     mood: 'excited' },
     { id: 'don_cafe',    text: 'Si la dejás, te la compro yo. ¡Pensalo bien!',  mood: 'neutral' },
   ]),
 

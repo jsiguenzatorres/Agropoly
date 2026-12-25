@@ -13,6 +13,7 @@ import { Link } from 'react-router-dom'
 import { AdminLogin } from '../components/ui/AdminLogin'
 import { adminLogout, adminMe } from '../lib/historias-api'
 import { API_BASE } from '../lib/server-url'
+import { HABITS, HABIT_IDS } from '../lib/habits'
 
 const API_URL = API_BASE + '/api/analytics'
 
@@ -42,6 +43,21 @@ interface Summary {
   byDay: Array<{ day: string; sessions: number; events: number }>
   topCardActions: Array<{ action: string; count: number }>
   tokensUsage: Array<{ tokenId: string; uses: number; wins: number }>
+  learning?: Learning   // falta si el servidor es de una versión anterior
+}
+
+interface Learning {
+  reports: number
+  bills: number
+  forcedBills: number
+  buys: number
+  tightBuys: number
+  trained: number
+  paired: number
+  avgBefore: number
+  avgAfter: number
+  byHabit: Array<{ habit: string; before: number; after: number }>
+  commitments: Array<{ habit: string; count: number }>
 }
 
 type RangeKey = '24h' | '7d' | '30d' | 'all'
@@ -78,7 +94,7 @@ const REASON_LABEL: Record<string, string> = {
 const TOKEN_LABEL: Record<string, string> = {
   maiz: '🌽 Mazorca', cafe: '☕ Café', vaca: '🐄 Vaca',
   tractor: '🚜 Tractor', milpa: '🌿 Milpa', pez: '🐟 Pez',
-  verduras: '🫑 Verduras', cerdo: '🐷 Cerdo',
+  verduras: '🍅 Verduras', cerdo: '🐷 Cerdo',
   ternero: '🐮 Ternerito', ternera: '🐮 Ternerita',
 }
 
@@ -128,6 +144,7 @@ export function Component() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Link to="/lobby" className="btn-secondary text-xs px-3 py-2">← Volver</Link>
+            <Link to="/facilitador" className="btn-secondary text-xs px-3 py-2">🖨️ Hoja del facilitador</Link>
             {auth && (
               <button onClick={() => { void adminLogout().then(() => setAuth(false)) }} className="btn-secondary text-xs px-3 py-2">
                 Cerrar sesión
@@ -166,11 +183,13 @@ export function Component() {
               <Kpi icon="👥" label="Jugadores únicos"   value={s.uniqueUsers} />
               <Kpi icon="📚" label="Modo educativo"     value={`${s.educationalPct}%`} />
               <Kpi icon="🎯" label="Turnos / partida"   value={s.avgTurnsPerGame} />
-              <Kpi icon="💡" label="Conceptos vistos"   value={s.totalConcepts} />
+              <Kpi icon="💡" label="Conceptos acertados" value={s.totalConcepts} />
               <Kpi icon="🃏" label="Tarjetas reveladas" value={s.cardsRevealed} />
               <Kpi icon="🤝" label="Trades completados" value={s.trades} />
               <Kpi icon="💀" label="Quiebras"           value={s.bankruptcies} />
             </div>
+
+            {s.learning && <LearningSection data={s.learning} />}
 
             {/* Charts grid: 2 columns desktop, 1 mobile */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -267,6 +286,51 @@ function Kpi({ icon, label, value }: { icon: string; label: string; value: numbe
       <div className="font-mono font-bold text-xl sm:text-2xl text-bfa-gold-500 leading-tight">{value}</div>
       <div className="text-[10px] sm:text-xs text-bfa-cream/50 mt-1 leading-tight">{label}</div>
     </div>
+  )
+}
+
+const pct = (part: number, total: number) => total > 0 ? `${Math.round((100 * part) / total)}%` : '—'
+
+function LearningSection({ data: d }: { data: Learning }) {
+  const rows = HABIT_IDS.map(id => {
+    const habit = d.byHabit.find(h => h.habit === id)
+    return { id, before: habit?.before ?? 0, after: habit?.after ?? 0, commitments: d.commitments.find(c => c.habit === id)?.count ?? 0 }
+  })
+  return (
+    <section className="glass-card p-4 mb-6 flex flex-col gap-4" data-testid="learning-section">
+      <div>
+        <h2 className="font-display font-semibold text-lg text-bfa-gold-500 leading-tight">🌱 Aprendizaje</h2>
+        <p className="text-[11px] font-mono text-bfa-cream/50">Se guarda sin nombre: solo se puede ver sumado.</p>
+      </div>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <Kpi icon="🎓" label="Personas capacitadas"                value={d.trained} />
+        <Kpi icon="📒" label="Cierres vistos"                      value={d.reports} />
+        <Kpi icon="🧠" label="Aciertos de 5: antes → después"      value={d.paired > 0 ? `${d.avgBefore} → ${d.avgAfter}` : '—'} />
+        <Kpi icon="🏚️" label="Pagos que obligaron a vender o hipotecar" value={pct(d.forcedBills, d.bills)} />
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-xs text-bfa-cream/85">
+          <thead className="text-bfa-cream/50">
+            <tr><th className="py-1 pr-3">Hábito</th><th className="pr-3">Acertaron antes</th><th className="pr-3">Acertaron después</th><th>Lo eligieron como compromiso</th></tr>
+          </thead>
+          <tbody>
+            {rows.map(r => (
+              <tr key={r.id} className="border-t border-white/10">
+                <td className="py-1.5 pr-3">{HABITS[r.id].icon} {HABITS[r.id].name}</td>
+                <td className="pr-3 font-mono">{pct(r.before, d.paired)}</td>
+                <td className="pr-3 font-mono text-bfa-gold-500">{pct(r.after, d.paired)}</td>
+                <td className="font-mono">{r.commitments}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-[11px] text-bfa-cream/50 leading-snug">
+        Persona capacitada: terminó una partida, vio su cierre y acertó al menos 4 de 5. Como no se guarda el nombre, quien vuelva a jugar
+        otro día se cuenta otra vez. Antes y después compara solo a quienes respondieron las dos veces ({d.paired}).
+        {d.buys > 0 && ` En ${pct(d.tightBuys, d.buys)} de las compras quedaron menos de ƒ200.`}
+      </p>
+    </section>
   )
 }
 

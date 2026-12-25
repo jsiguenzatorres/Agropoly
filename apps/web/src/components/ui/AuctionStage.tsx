@@ -13,6 +13,7 @@ import { ContractCard } from './ContractCard'
 import { DonFomentoSVG } from './MascotOverlay'
 import { Confetti } from './Confetti'
 import { TurnTimerChip } from './MultiStatus'
+import { AuctionCoach } from './CoachCard'
 
 const SALE_MS = 6000
 const RAISES = [10, 25, 50, 100]
@@ -256,6 +257,7 @@ export function AuctionStage({ mode }: { mode: 'solo' | 'multi' }) {
         <div className="mt-auto pt-2 sticky bottom-0 bg-[#160c04]/95 -mx-3 px-3 pb-1">
           {myTurn && bidder ? (
             <div className="flex flex-col gap-2">
+              <AuctionCoach />
               <p className="text-center text-bfa-cream/70 text-xs">{bidder.name}, ¿cuánto ofrecés? (tenés ƒ{bidder.balance})</p>
               <div className="grid grid-cols-4 gap-2">
                 {RAISES.map(r => {

@@ -271,7 +271,7 @@ function InstallSteps({ isWindows, isMac }: { isWindows: boolean; isMac: boolean
       {isWindows && (
         <StepGroup
           title="Windows 10 / 11"
-          icon="🪟"
+          icon="🖥️"
           steps={[
             'Abrí <strong>Configuración</strong> (Win + I)',
             '<strong>Hora e idioma</strong> → <strong>Idioma y región</strong>',

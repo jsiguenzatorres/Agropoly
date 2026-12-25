@@ -9,7 +9,6 @@ import type {
   Match, PendingAction, AuctionState, Dice, TurnAction,
 } from '@agropoly/game-engine'
 import type { MascotLine } from '../lib/mascot-dialogues'
-import type { EduTip } from '../lib/edu-tips'
 import { quizForCardType, type QuizQuestion } from '../lib/glosario'
 import { unlockFirstProperty, unlockGroupComplete, bumpHotel } from '../lib/achievements'
 import { dispatchUnlock } from './achievementToastStore'
@@ -41,11 +40,6 @@ interface GameStore {
   mascotSeq: number       // monotonically increasing; triggers MascotOverlay effect even for same text
   showMascot: (line: MascotLine) => void
   dismissMascot: () => void
-
-  eduTip: EduTip | null
-  eduTipSeq: number
-  showEduTip: (tip: EduTip) => void
-  dismissEduTip: () => void
 
   // Educational quizzes (only when game.educationalMode === true)
   pendingQuiz: QuizQuestion | null
@@ -116,8 +110,6 @@ export const useGameStore = create<GameStore>()(
     auction: null,
     mascot: null,
     mascotSeq: 0,
-    eduTip: null,
-    eduTipSeq: 0,
     pendingQuiz: null,
     conceptosVistos: [],
     pending: 'roll',
@@ -127,9 +119,6 @@ export const useGameStore = create<GameStore>()(
 
     showMascot(line) { set(s => { s.mascot = line; s.mascotSeq++ }) },
     dismissMascot()  { set(s => { s.mascot = null }) },
-
-    showEduTip(tip)  { set(s => { s.eduTip = tip; s.eduTipSeq++ }) },
-    dismissEduTip()  { set(s => { s.eduTip = null }) },
 
     showQuiz(quiz)   { set(s => {
       s.pendingQuiz = quiz
