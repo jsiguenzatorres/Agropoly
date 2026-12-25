@@ -8,9 +8,10 @@ import { clientIp } from '../lib/client-ip'
 
 const app = new Hono()
 
-// Holgado para un aula detrás de una sola dirección; los fallos pesan aparte
+// Holgado para un aula detrás de una sola dirección: los errores de un alumno no deben dejar sin
+// entrar a los demás. Con mil millones de códigos posibles, 300 intentos no sirven para adivinar.
 const lookups = createLimiter(120, 60_000)
-const misses  = createLimiter(30, 10 * 60_000)
+const misses  = createLimiter(300, 10 * 60_000)
 
 app.get('/:code', c => {
   const ip = clientIp(c)

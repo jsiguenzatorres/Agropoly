@@ -1,4 +1,5 @@
 import { Room, Client } from '@colyseus/core'
+import type { IncomingMessage } from 'node:http'
 import {
   BOARD_DATA, STARTING_BALANCE, HOTEL_LEVEL,
   getNetWorth, shuffle, COSECHA_DECK, RIESGO_DECK,
@@ -9,6 +10,9 @@ import {
   GameStateSchema, PlayerState, BoardSpaceState,
 } from '../schema/GameState'
 import { saveSession } from '../db'
+import { requestIp } from '../lib/client-ip'
+import { createFlood, isSaneMessage } from '../lib/message-guard'
+import { quietLog } from '../lib/quiet-log'
 import { readMatch, writeMatch } from './match-adapter'
 import {
   isAllowedReaction, parseChatMode, parseTurnLimit, parseTurnSeconds, RateLimiter, REACTION_COOLDOWN_MS,
@@ -35,6 +39,12 @@ const CHAT_COOLDOWN_MS = 700
 const LOBBY_RECONNECT_SECONDS = 60      // sala de espera: aguanta ir a compartir el código
 const REMATCH_GRACE_MS = 10_000        // tras un corte al final, los demás no quedan esperando
 const MAX_ROOMS = 500                  // tope de salas abiertas a la vez en el servidor
+const MAX_ROOMS_PER_IP = 60             // y desde una misma dirección (un aula comparte una sola)
+const IDLE_MS = 30 * 60_000            // sala de espera o partida terminada en la que nadie hace nada
+const IDLE_PLAYING_MS = 3 * 3600_000   // en plena partida se espera mucho más
+const MAX_MESSAGES = 40                // por segundo y por conexión
+const CLOSE_NORMAL = 1000              // la web lo toma como salida y no intenta volver
+const BAD_MESSAGE = 4002               // cierre por error del protocolo de Colyseus
 const ERROR_LOG_MS = 1000              // como mucho un error anotado por segundo y por sala
 
 /** Número de casilla que manda el cliente; cualquier otra cosa se ignora. */
@@ -52,11 +62,17 @@ export class GameRoom extends Room<GameStateSchema> {
   maxClients = MAX_PLAYERS + MAX_SPECTATORS
   private readonly spectators = new Set<string>()
   private lastErrorLog = 0
+  private lastActivity = Date.now()
+  private openerIp: string | null = null
+  private readonly flooding = createFlood(MAX_MESSAGES)
   private startedAt = 0
   private persisted = false
 
   // Código → id de sala (un solo proceso de servidor, como hoy). Se liberan en onDispose.
   private static activeCodes = new Map<string, string>()
+
+  // Dirección → salas abiertas por ella
+  private static roomsByIp = new Map<string, number>()
 
   /** Para unirse con el código dictado. Las salas no se publican en ninguna lista. */
   static roomIdByCode(code: string): string | undefined {
@@ -88,6 +104,7 @@ export class GameRoom extends Room<GameStateSchema> {
     if (GameRoom.activeCodes.size >= MAX_ROOMS) throw new Error('Hay demasiadas salas abiertas. Probá en un momento.')
     // Sin prototipo: un mensaje llamado "__proto__" o "constructor" no debe encontrar un manejador
     Object.setPrototypeOf(this['onMessageHandlers'], null)
+    this.guardMessages()
     this.populateBoard()
     this.populateDecks()
 
@@ -172,10 +189,35 @@ export class GameRoom extends Room<GameStateSchema> {
     // Los tipos desconocidos se descartan en silencio: Colyseus los anotaría uno por uno en el registro
     this.onMessage('*', () => {})
 
-    console.log(`[GameRoom] Created — roomId=${this.roomId} code=${code}`)
+    quietLog.log(`[GameRoom] Created — roomId=${this.roomId} code=${code}`)
+  }
+
+  /**
+   * Quien manda bytes que la web nunca enviaría, o demasiados, pierde su conexión y nada más.
+   * Va en la propia sala porque Colyseus los lee antes de avisar a onMessage.
+   */
+  private guardMessages() {
+    const read = (this['_onMessage'] as (client: Client, bytes: Uint8Array) => void).bind(this)
+    this['_onMessage'] = (client: Client, bytes: Uint8Array) => {
+      if (this.flooding(client) || !isSaneMessage(bytes)) { client.leave(BAD_MESSAGE); return }
+      this.lastActivity = Date.now()
+      read(client, bytes)
+    }
+  }
+
+  /** Quien abre la sala ocupa un lugar del cupo de su dirección hasta que la sala se cierra. */
+  onAuth(_client: Client, _options: unknown, request?: IncomingMessage) {
+    if (this.openerIp !== null) return true
+    const ip = requestIp(request)
+    const open = GameRoom.roomsByIp.get(ip) ?? 0
+    if (open >= MAX_ROOMS_PER_IP) throw new Error('Hay demasiadas salas abiertas desde tu conexión.')
+    GameRoom.roomsByIp.set(ip, open + 1)
+    this.openerIp = ip
+    return true
   }
 
   onJoin(client: Client, options: JoinOptions | null) {
+    this.lastActivity = Date.now()
     // El cliente usa esta hora para que la cuenta regresiva no dependa de su propio reloj.
     client.send('server_time', Date.now())
     // Spectators may join at any time — they don't enter the players array
@@ -198,7 +240,7 @@ export class GameRoom extends Room<GameStateSchema> {
     }
     this.state.players.push(player)
     // Sin nombres en el registro: lo escribe cualquiera
-    console.log(`[GameRoom] jugador entró en ${this.roomId} (${this.state.players.length}/${MAX_PLAYERS})`)
+    quietLog.log(`[GameRoom] jugador entró en ${this.roomId} (${this.state.players.length}/${MAX_PLAYERS})`)
   }
 
   async onLeave(client: Client, consented: boolean) {
@@ -217,7 +259,7 @@ export class GameRoom extends Room<GameStateSchema> {
       try {
         await this.allowReconnection(client, inLobby ? LOBBY_RECONNECT_SECONDS : RECONNECT_SECONDS)
         player.connected = true
-        console.log(`[GameRoom] jugador reconectado en ${this.roomId}`)
+        quietLog.log(`[GameRoom] jugador reconectado en ${this.roomId}`)
         return
       } catch {
         // venció el plazo: se trata como abandono
@@ -226,7 +268,7 @@ export class GameRoom extends Room<GameStateSchema> {
     if (this.state.phase === 'waiting') { this.removeFromLobby(player.id); return }
     if (this.state.phase === 'game_over') { this.maybeStartRematch(); return }
     this.forfeit(player)
-    console.log(`[GameRoom] jugador abandonó ${this.roomId}`)
+    quietLog.log(`[GameRoom] jugador abandonó ${this.roomId}`)
   }
 
   private removeFromLobby(id: string) {
@@ -238,7 +280,7 @@ export class GameRoom extends Room<GameStateSchema> {
       newHost.isHost = true
       this.state.hostId = newHost.id
     }
-    console.log(`[GameRoom] jugador salió de la sala ${this.roomId}`)
+    quietLog.log(`[GameRoom] jugador salió de la sala ${this.roomId}`)
   }
 
   /** Abandono definitivo: sus bienes vuelven al Banco y la partida sigue sin esperarlo. */
@@ -251,7 +293,13 @@ export class GameRoom extends Room<GameStateSchema> {
 
   onDispose() {
     GameRoom.activeCodes.delete(this.state?.roomCode ?? '')
-    console.log(`[GameRoom] Disposing ${this.roomId}`)
+    if (this.openerIp !== null) {
+      const open = (GameRoom.roomsByIp.get(this.openerIp) ?? 1) - 1
+      if (open > 0) GameRoom.roomsByIp.set(this.openerIp, open)
+      else GameRoom.roomsByIp.delete(this.openerIp)
+      this.openerIp = null
+    }
+    quietLog.log(`[GameRoom] Disposing ${this.roomId}`)
   }
 
   // ── Plazos de turno y piloto automático seguro (Fase 5 · Bloque 6) ─────────
@@ -265,6 +313,12 @@ export class GameRoom extends Room<GameStateSchema> {
 
   /** Latido del servidor. Público para poder probarlo con un reloj simulado. */
   tick(now: number = Date.now()) {
+    if (now - this.lastActivity > (this.state.phase === 'playing' ? IDLE_PLAYING_MS : IDLE_MS)) {
+      this.persisted = true   // cerrar por inactividad no es ganar: no va al marcador
+      quietLog.log(`[GameRoom] ${this.roomId} cerrada por inactividad`)
+      void this.disconnect(CLOSE_NORMAL)
+      return
+    }
     if (now - this.lastTimeSync >= 5000) {
       this.lastTimeSync = now
       this.broadcast('server_time', now)
@@ -401,7 +455,7 @@ export class GameRoom extends Room<GameStateSchema> {
     this.persisted = false
     this.startedAt = Date.now()
     this.lastStepKey = ''
-    console.log(`[GameRoom] Rematch #${s.gameNumber} in ${this.roomId}`)
+    quietLog.log(`[GameRoom] Rematch #${s.gameNumber} in ${this.roomId}`)
   }
 
   // ── Setup helpers ──────────────────────────────────────────────────────────
@@ -572,7 +626,7 @@ export class GameRoom extends Room<GameStateSchema> {
           isWinner:      s.player.id === this.state.winnerId,
         })),
       })
-      console.log(`[GameRoom] Session ${this.roomId} persisted (winner: ${winner?.name ?? '—'})`)
+      quietLog.log(`[GameRoom] Session ${this.roomId} persisted (winner: ${winner?.name ?? '—'})`)
     } catch (e) {
       console.error('[GameRoom] Failed to persist session:', e)
     }

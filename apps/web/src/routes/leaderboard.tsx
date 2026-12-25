@@ -25,7 +25,7 @@ export function Component() {
             <div>
               <p className="text-xs font-mono tracking-widest text-bfa-cream/50 uppercase">Hall of Fame</p>
               <h2 className="font-display font-bold text-3xl text-bfa-gold-500">🏆 Leaderboard</h2>
-              <p className="text-bfa-cream/50 text-xs font-mono mt-0.5">Cuentan las partidas en línea</p>
+              <p className="text-bfa-cream/50 text-xs font-mono mt-0.5">Cuentan las partidas en línea de 5 minutos y 20 turnos o más</p>
             </div>
           </div>
           <button onClick={() => navigate('/')} className="btn-secondary text-sm">
