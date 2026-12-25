@@ -22,6 +22,7 @@ import roomsRoutes       from './api/rooms'
 import { GameRoom }      from './rooms/GameRoom'
 import { mountWeb }      from './lib/web-app'
 import { securityHeaders, guardMatchmaking } from './lib/http-guards'
+import { quietLog }      from './lib/quiet-log'
 import { pruneData }     from './db'
 
 const app = new Hono()
@@ -74,7 +75,10 @@ const httpServer = serve({ fetch: app.fetch, port: PORT, hostname: process.env.H
   console.log(`\n🌾 AGROPOLY BFA Server running on port ${PORT}\n`)
 })
 
-const gameServer = new Server({ transport: new WebSocketTransport({ server: httpServer as unknown as HttpServer }) })
+const gameServer = new Server({
+  transport: new WebSocketTransport({ server: httpServer as unknown as HttpServer }),
+  logger: quietLog,
+})
 gameServer.define('game_room', GameRoom)
 // La web solo usa estas tres; "join" y "joinOrCreate" meterían a cualquiera en una sala ajena
 matchMaker.controller.exposedMethods = ['create', 'joinById', 'reconnect']

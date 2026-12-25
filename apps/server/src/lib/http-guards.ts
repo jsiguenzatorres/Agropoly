@@ -2,6 +2,8 @@
 
 import type { MiddlewareHandler } from 'hono'
 import type { IncomingMessage, Server, ServerResponse } from 'node:http'
+import { requestIp } from './client-ip'
+import { createLimiter } from './rate-limit'
 
 const CSP = [
   "default-src 'self'",
@@ -41,26 +43,46 @@ export function isAllowedOrigin(origin: string, host: string | undefined, allowe
   }
 }
 
+// Lo único que usa la web. Colyseus aceptaría "/matchmake/" en cualquier parte de la dirección
+// (/?/matchmake/…, /x/matchmake/…), y así se esquivaban los frenos de Nginx.
+const MATCHMAKE = /^\/matchmake\/(create|joinById|reconnect)\/[\w-]{1,64}$/
+
+const WINDOW_MS = 10 * 60_000
+// Por dirección, holgado: un aula entera puede salir a Internet por una sola
+const MAX_REQUESTS = 3000
+const MAX_CREATED  = 100
+
 /**
  * Colyseus atiende /matchmake por fuera de Hono y lee el cuerpo sin ningún tope. Esto se pone
- * delante: rechaza otros sitios web, métodos raros y cuerpos grandes. Se llama después de crear
- * el servidor de Colyseus, que es quien registra sus propios manejadores.
+ * delante: rechaza rutas y sitios ajenos, cuerpos grandes y a quien pide demasiado. Se llama
+ * después de crear el servidor de Colyseus, que es quien registra sus propios manejadores.
  */
-export function guardMatchmaking(server: Server, maxBytes: number, allowed: readonly string[]): void {
+export function guardMatchmaking(
+  server: Server, maxBytes: number, allowed: readonly string[],
+  limits = { requests: MAX_REQUESTS, created: MAX_CREATED },
+): void {
   const inner = server.listeners('request') as Array<(req: IncomingMessage, res: ServerResponse) => void>
+  const requests = createLimiter(limits.requests, WINDOW_MS)
+  const created  = createLimiter(limits.created, WINDOW_MS)
   server.removeAllListeners('request')
-  const refuse = (res: ServerResponse, status: number) => {
-    res.writeHead(status, { Connection: 'close' })
-    res.end()
+  const refuse = (res: ServerResponse, status: number, error: string) => {
+    res.writeHead(status, { Connection: 'close', 'Content-Type': 'application/json' })
+    res.end(JSON.stringify({ error }))
   }
   server.on('request', (req: IncomingMessage, res: ServerResponse) => {
     if (req.url?.includes('/matchmake')) {
+      const action = MATCHMAKE.exec(req.url)?.[1]
+      if (!action) return refuse(res, 404, 'not found')
       const origin = req.headers.origin
-      if (origin && !isAllowedOrigin(origin, req.headers.host, allowed)) return refuse(res, 403)
-      if (!['GET', 'POST', 'OPTIONS'].includes(req.method ?? '')) return refuse(res, 405)
-      // colyseus.js siempre declara la longitud; sin ella no se puede acotar y no se acepta
-      const length = Number(req.headers['content-length'])
-      if (req.method === 'POST' && !(length <= maxBytes)) return refuse(res, 413)
+      if (origin && !isAllowedOrigin(origin, req.headers.host, allowed)) return refuse(res, 403, 'forbidden')
+      if (req.method !== 'POST' && req.method !== 'OPTIONS') return refuse(res, 405, 'method not allowed')
+      if (req.method === 'POST') {
+        // colyseus.js siempre declara la longitud; sin ella no se puede acotar y no se acepta
+        if (!(Number(req.headers['content-length']) <= maxBytes)) return refuse(res, 413, 'too large')
+        const ip = requestIp(req)
+        if (!requests.hit(ip)) return refuse(res, 429, 'Demasiados intentos. Esperá unos minutos.')
+        if (action === 'create' && !created.hit(ip)) return refuse(res, 429, 'Se abrieron muchas salas desde tu conexión. Esperá unos minutos.')
+      }
     }
     for (const listener of inner) listener.call(server, req, res)
   })

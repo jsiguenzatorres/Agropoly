@@ -55,9 +55,11 @@ Revisado en el VPS (2026-12-24, solo lectura): Ubuntu 24.04, Node 22, PM2 y Cert
 
 ## Protecciones
 
-Valen en los dos escenarios, porque van en el propio programa: límite de tamaño de lo que se recibe, freno a los intentos de ingreso al panel, salas fuera de cualquier listado (se entra con un código de 6 o el enlace), cupo de 6 jugadores y 6 espectadores, tope de salas, borrado de eventos viejos y cabeceras de seguridad. El VPS agrega los frenos de Nginx y la rotación de registros (`deploy/logrotate-agropoly`, se copia a `/etc/logrotate.d/`).
+Valen en los dos escenarios, porque van en el propio programa: límite de tamaño de lo que se recibe, freno a los intentos de ingreso al panel, salas fuera de cualquier listado (se entra con un código de 6 o el enlace), cupo de 6 jugadores y 6 espectadores, tope de salas (en total y por dirección), cierre de las salas en las que nadie hace nada, revisión de cada mensaje antes de leerlo, tope de líneas en el registro, borrado de eventos viejos y cabeceras de seguridad. El VPS agrega los frenos de Nginx y la rotación de registros (`deploy/logrotate-agropoly`, se copia a `/etc/logrotate.d/`).
 
-El marcador público cuenta solo las partidas en línea: las jugadas contra la computadora ocurren en el navegador y cualquiera podría inventarlas.
+El marcador público cuenta solo las partidas en línea de 5 minutos y 20 turnos o más. Las jugadas contra la computadora ocurren en el navegador y cualquiera podría inventarlas. Como no hay cuentas de usuario, el nombre lo escribe cada quien: el marcador es para divertirse, no para dar premios.
+
+Los topes por dirección son holgados porque un aula suele salir a Internet por una sola: 60 salas abiertas a la vez y 100 creadas cada 10 minutos (`GameRoom.ts` y `http-guards.ts`).
 
 ## Lo que falta
 

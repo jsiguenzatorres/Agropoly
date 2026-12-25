@@ -143,6 +143,10 @@ export const saveSession = db.transaction((input: SaveSessionInput) => {
 
 // ─── Leaderboard ───────────────────────────────────────────────────────────
 
+// Una partida que termina enseguida (alguien abre dos pestañas y abandona en una) no suma victorias
+const MIN_TURNS = 20
+const MIN_MS    = 5 * 60_000
+
 const leaderboardQuery = db.prepare(`
   SELECT
     name,
@@ -156,6 +160,7 @@ const leaderboardQuery = db.prepare(`
   FROM game_results r JOIN game_sessions s ON s.id = r.session_id
   -- Solo partidas en línea: las jugadas en el navegador no se pueden comprobar
   WHERE r.is_ai = 0 AND s.mode = 'multi'
+    AND s.turn_count >= ${MIN_TURNS} AND s.ended_at - s.started_at >= ${MIN_MS}
   GROUP BY name
   ORDER BY wins DESC, avg_net_worth DESC
   LIMIT @limit
@@ -174,26 +179,6 @@ export interface LeaderboardEntry {
 
 export function leaderboard(limit = 20): LeaderboardEntry[] {
   return leaderboardQuery.all({ limit }) as LeaderboardEntry[]
-}
-
-const recentSessionsQuery = db.prepare(`
-  SELECT id, ended_at, mode, turn_count, winner_name
-  FROM game_sessions
-  WHERE mode = 'multi'
-  ORDER BY ended_at DESC
-  LIMIT @limit
-`)
-
-export interface RecentSession {
-  id: string
-  ended_at: number
-  mode: string
-  turn_count: number
-  winner_name: string | null
-}
-
-export function recentSessions(limit = 10): RecentSession[] {
-  return recentSessionsQuery.all({ limit }) as RecentSession[]
 }
 
 // ─── Analytics ─────────────────────────────────────────────────────────────
