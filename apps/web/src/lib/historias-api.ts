@@ -37,14 +37,17 @@ export async function getHistoria(mascotaId: string): Promise<Historia> {
   return res.json() as Promise<Historia>
 }
 
-export async function adminLogin(password: string): Promise<boolean> {
+export type LoginResult = 'ok' | 'wrong' | 'wait' | 'off'
+
+export async function adminLogin(password: string): Promise<LoginResult> {
   const res = await fetch(`${API_URL}/admin/login`, {
     ...fetchOpts,
     method:  'POST',
     headers: { 'Content-Type': 'application/json' },
     body:    JSON.stringify({ password }),
   })
-  return res.ok
+  if (res.ok) return 'ok'
+  return res.status === 429 ? 'wait' : res.status === 503 ? 'off' : 'wrong'
 }
 
 export async function adminLogout(): Promise<void> {

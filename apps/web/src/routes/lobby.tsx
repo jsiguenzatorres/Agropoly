@@ -298,7 +298,7 @@ export function Component() {
             </div>
             <input
               className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-bfa-cream placeholder:text-bfa-cream/30 outline-none focus:border-bfa-green-500/50 font-mono tracking-wider text-center uppercase"
-              placeholder="Código de sala (ej. K7P2)"
+              placeholder="Código de sala (ej. K7P2QX)"
               maxLength={120}
               value={roomCode}
               onChange={e => setRoomCode(e.target.value)}

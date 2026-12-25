@@ -96,15 +96,16 @@ export interface SaveSessionInput {
 
 // ─── Statements ────────────────────────────────────────────────────────────
 
+// Sin OR REPLACE: una partida ya guardada no se puede pisar ni borrar reenviando su id
 const insertSession = db.prepare(`
-  INSERT OR REPLACE INTO game_sessions
+  INSERT INTO game_sessions
     (id, started_at, ended_at, mode, educational_mode, turn_count, winner_name)
   VALUES
     (@id, @startedAt, @endedAt, @mode, @educationalMode, @turnCount, @winnerName)
 `)
 
 const insertResult = db.prepare(`
-  INSERT OR REPLACE INTO game_results
+  INSERT INTO game_results
     (session_id, rank, name, token_id, is_ai, balance_final, net_worth_final,
      properties, houses, hotels, bankrupt, is_winner)
   VALUES
@@ -152,8 +153,9 @@ const leaderboardQuery = db.prepare(`
     MAX(net_worth_final)                           AS best_net_worth,
     SUM(houses)                                    AS total_houses,
     SUM(hotels)                                    AS total_hotels
-  FROM game_results
-  WHERE is_ai = 0
+  FROM game_results r JOIN game_sessions s ON s.id = r.session_id
+  -- Solo partidas en línea: las jugadas en el navegador no se pueden comprobar
+  WHERE r.is_ai = 0 AND s.mode = 'multi'
   GROUP BY name
   ORDER BY wins DESC, avg_net_worth DESC
   LIMIT @limit
@@ -177,6 +179,7 @@ export function leaderboard(limit = 20): LeaderboardEntry[] {
 const recentSessionsQuery = db.prepare(`
   SELECT id, ended_at, mode, turn_count, winner_name
   FROM game_sessions
+  WHERE mode = 'multi'
   ORDER BY ended_at DESC
   LIMIT @limit
 `)
@@ -220,6 +223,29 @@ export const insertEvents = db.transaction((events: AnalyticsEvent[]) => {
   }
 })
 
+// ─── Tope de tamaño ────────────────────────────────────────────────────────
+
+const DAY_MS = 24 * 60 * 60 * 1000
+const stmtOldEvents   = db.prepare(`DELETE FROM analytics_events WHERE ts < ?`)
+const stmtExtraEvents = db.prepare(`
+  DELETE FROM analytics_events
+  WHERE id <= (SELECT id FROM analytics_events ORDER BY id DESC LIMIT 1 OFFSET ?)
+`)
+const stmtExtraSolo = db.prepare(`
+  DELETE FROM game_sessions
+  WHERE id IN (SELECT id FROM game_sessions WHERE mode = 'solo' ORDER BY ended_at DESC LIMIT -1 OFFSET ?)
+`)
+
+/** Borra lo viejo y lo que sobre, para que nadie pueda llenar el disco del servidor. */
+export function pruneData(
+  { days = 365, maxEvents = 100_000, maxSoloSessions = 20_000 } = {},
+  now = Date.now(),
+): void {
+  stmtOldEvents.run(now - days * DAY_MS)
+  stmtExtraEvents.run(maxEvents)
+  stmtExtraSolo.run(maxSoloSessions)
+}
+
 // Summary KPIs across a date range (ms timestamps; defaults: all-time)
 export interface AnalyticsSummary {
   totalSessions:    number
@@ -246,13 +272,13 @@ const stmtBankruptcies  = db.prepare(`SELECT COUNT(*) AS n FROM analytics_events
 const stmtTrades        = db.prepare(`SELECT COUNT(*) AS n FROM analytics_events WHERE event_type = 'trade_completed' AND ts BETWEEN @from AND @to`)
 const stmtCards         = db.prepare(`SELECT COUNT(*) AS n FROM analytics_events WHERE event_type = 'card_revealed' AND ts BETWEEN @from AND @to`)
 const stmtConcepts      = db.prepare(`
-  SELECT COUNT(DISTINCT json_extract(payload, '$.id')) AS n
+  SELECT COUNT(DISTINCT json_extract(CASE WHEN json_valid(payload) THEN payload END, '$.id')) AS n
   FROM analytics_events
   WHERE event_type = 'concept_learned' AND ts BETWEEN @from AND @to
 `)
 const stmtVictoryReasons = db.prepare(`
   SELECT
-    COALESCE(json_extract(payload, '$.reason'), 'unknown') AS reason,
+    COALESCE(json_extract(CASE WHEN json_valid(payload) THEN payload END, '$.reason'), 'unknown') AS reason,
     COUNT(*) AS count
   FROM analytics_events
   WHERE event_type = 'game_ended' AND ts BETWEEN @from AND @to
@@ -271,7 +297,7 @@ const stmtByDay = db.prepare(`
 `)
 const stmtTopCardActions = db.prepare(`
   SELECT
-    COALESCE(json_extract(payload, '$.action'), 'unknown') AS action,
+    COALESCE(json_extract(CASE WHEN json_valid(payload) THEN payload END, '$.action'), 'unknown') AS action,
     COUNT(*) AS count
   FROM analytics_events
   WHERE event_type = 'card_revealed' AND ts BETWEEN @from AND @to

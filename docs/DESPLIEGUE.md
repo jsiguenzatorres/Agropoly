@@ -24,7 +24,9 @@ Deja en `dist-intranet/agropoly` una carpeta (unos 105 MB) con su propio `node.e
 
 Lo que TI tiene que permitir: ejecutar `node.exe` en ese equipo y abrir el puerto 2567 en su firewall. En los equipos de los empleados no se toca nada.
 
-Por HTTP, sin certificado, no están disponibles: instalar el juego como app, funcionar sin conexión al servidor y los comandos de voz (que además necesitan Internet en el navegador). Compartir por WhatsApp tampoco funciona sin Internet. Si el banco tiene certificados internos, se puede poner HTTPS más adelante.
+**Certificado (recomendado).** Sin él, la contraseña del panel viaja sin cifrar. Si TI entrega uno, se copian los dos archivos a la carpeta y se definen `TLS_CERT` y `TLS_KEY` en `configuracion.txt`; la dirección pasa a ser `https://`. Si el programa se cae, `iniciar.bat` lo vuelve a arrancar.
+
+Por HTTP, sin certificado, no están disponibles: instalar el juego como app, funcionar sin conexión al servidor y los comandos de voz (que además necesitan Internet en el navegador). Compartir por WhatsApp tampoco funciona sin Internet.
 
 Para actualizar: volver a armar el paquete y reemplazar la carpeta, conservando `datos/` y `configuracion.txt`.
 
@@ -51,13 +53,19 @@ Revisado en el VPS (2026-12-24, solo lectura): Ubuntu 24.04, Node 22, PM2 y Cert
 - Reiniciar el servidor corta las partidas en línea que estén abiertas.
 - La base de datos queda en `~/agropoly-data/`, fuera del código.
 
+## Protecciones
+
+Valen en los dos escenarios, porque van en el propio programa: límite de tamaño de lo que se recibe, freno a los intentos de ingreso al panel, salas fuera de cualquier listado (se entra con un código de 6 o el enlace), cupo de 6 jugadores y 6 espectadores, tope de salas, borrado de eventos viejos y cabeceras de seguridad. El VPS agrega los frenos de Nginx y la rotación de registros (`deploy/logrotate-agropoly`, se copia a `/etc/logrotate.d/`).
+
+El marcador público cuenta solo las partidas en línea: las jugadas contra la computadora ocurren en el navegador y cualquiera podría inventarlas.
+
 ## Lo que falta
 
 | # | Tarea | Escenario | Quién / modelo |
 |---|---|---|---|
-| 1 | Definir `ADMIN_PASSWORD` en `apps/server/.env` del VPS y reiniciar (`pm2 restart agropoly`). Mientras tanto hay una contraseña temporal distinta en cada arranque. | B | Juan |
-| 2 | Confirmar con TI qué equipo lo tendrá, su sistema operativo y si permiten `node.exe` y el puerto. | A | BFA |
+| 1 | Confirmar que `ADMIN_PASSWORD` del VPS tenga 16 caracteres o más (sin ella el panel queda desactivado). | B | Juan |
+| 2 | Confirmar con TI qué equipo lo tendrá, su sistema operativo y si permiten `node.exe` y el puerto. Pedirles un certificado para ese equipo. | A | BFA |
 | 3 | Que arranque solo al encender el equipo, sin ventana abierta (servicio de Windows). | A | Sonnet |
-| 4 | Revisar la seguridad de los puntos públicos (partidas, analítica, salas) ya publicados. | B | Opus |
-| 5 | Respaldo programado de la base de datos. | A y B | Haiku |
-| 6 | Permiso del BFA para mostrar su logo y diseños en público. | B | BFA |
+| 4 | Respaldo programado de la base de datos. | A y B | Haiku |
+| 5 | Permiso del BFA para mostrar su logo y diseños en público. | B | BFA |
+| 6 | Antes de conectar voz o educación a un servicio de pago: exigir sesión o cupo en esas rutas, que hoy son públicas. | B | Sonnet |

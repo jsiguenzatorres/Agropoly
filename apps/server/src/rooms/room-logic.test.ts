@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   REACTIONS, isAllowedReaction, parseChatMode, RateLimiter, REACTION_COOLDOWN_MS,
   parseTurnSeconds, MIN_TURN_SECONDS, MAX_TURN_SECONDS, SAFE_AUTO_ACTIONS, NEVER_AUTO_MESSAGES,
-  safeAutoAction, planAutopilot, planTradeResponse, AUTO_DELAY_MS, TRADE_SECONDS, stepKey, deadlineFor,
+  safeAutoAction, planAutopilot, planTradeResponse, AUTO_DELAY_MS, TRADE_SECONDS, TRADE_SECONDS_NO_TIMER, stepKey, deadlineFor,
   generateRoomCode, normalizeRoomCode, isRoomCode, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, rematchReady,
   RECONNECT_SECONDS,
 } from './room-logic'
@@ -106,7 +106,9 @@ describe('piloto automático seguro', () => {
   it('intercambios: se rechazan si el destinatario está ausente o se agota el plazo', () => {
     expect(planTradeResponse({ now: 5000, since: 5000, responderConnected: false, turnSeconds: 0 })).toBeNull()
     expect(planTradeResponse({ now: 5000 + AUTO_DELAY_MS, since: 5000, responderConnected: false, turnSeconds: 0 })).toBe('reject_trade')
-    expect(planTradeResponse({ now: 1e9, since: 5000, responderConnected: true, turnSeconds: 0 })).toBeNull()
+    const noTimer = { since: 5000, responderConnected: true, turnSeconds: 0 }
+    expect(planTradeResponse({ ...noTimer, now: 5000 + TRADE_SECONDS_NO_TIMER * 1000 - 1 })).toBeNull()
+    expect(planTradeResponse({ ...noTimer, now: 5000 + TRADE_SECONDS_NO_TIMER * 1000 })).toBe('reject_trade')
     expect(planTradeResponse({ now: 5000 + TRADE_SECONDS * 1000, since: 5000, responderConnected: true, turnSeconds: 90 })).toBe('reject_trade')
     expect(planTradeResponse({ now: 5000 + 31_000, since: 5000, responderConnected: true, turnSeconds: 30 })).toBe('reject_trade')
     expect(planTradeResponse({ now: 5000 + 29_000, since: 5000, responderConnected: true, turnSeconds: 30 })).toBeNull()
@@ -122,7 +124,7 @@ describe('piloto automático seguro', () => {
 })
 
 describe('código de sala (6.4)', () => {
-  it('tiene 4 caracteres sin letras confusas', () => {
+  it('tiene 6 caracteres sin letras confusas', () => {
     for (let i = 0; i < 200; i++) {
       const c = generateRoomCode()
       expect(c).toHaveLength(ROOM_CODE_LENGTH)
@@ -132,8 +134,8 @@ describe('código de sala (6.4)', () => {
     expect(ROOM_CODE_ALPHABET).not.toMatch(/[O0I1]/)
   })
   it('es determinista con un generador fijo', () => {
-    expect(generateRoomCode(() => 0)).toBe('AAAA')
-    expect(generateRoomCode(() => 0.999999)).toBe('9999')
+    expect(generateRoomCode(() => 0)).toBe('AAAAAA')
+    expect(generateRoomCode(() => 0.999999)).toBe('999999')
   })
   it('normaliza lo que se escribe o se pega', () => {
     expect(normalizeRoomCode(' ab-c 2 ')).toBe('ABC2')
@@ -145,7 +147,8 @@ describe('código de sala (6.4)', () => {
     expect(isRoomCode('ABCDE')).toBe(false)
     expect(isRoomCode('AB0D')).toBe(false)
     expect(isRoomCode('abcd')).toBe(false)
-    expect(isRoomCode('K7P2')).toBe(true)
+    expect(isRoomCode('K7P2QX')).toBe(true)
+    expect(isRoomCode('K7P2')).toBe(false)
   })
 })
 

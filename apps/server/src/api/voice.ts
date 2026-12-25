@@ -5,9 +5,11 @@ const app = new Hono()
 // POST /api/voice/generate
 // Body: { mascot: string, text: string, emotion: string }
 app.post('/generate', async c => {
-  const { mascot, text } = await c.req.json()  // `emotion` se leerá al implementar ElevenLabs
+  // `emotion` se leerá al implementar ElevenLabs. Antes de conectar un servicio de pago, esta
+  // ruta necesita sesión o cupo: hoy es pública.
+  const body = await c.req.json().catch(() => null) as { mascot?: unknown; text?: unknown } | null
 
-  if (!mascot || !text) {
+  if (!body || typeof body.mascot !== 'string' || typeof body.text !== 'string' || !body.mascot || !body.text) {
     return c.json({ error: 'mascot and text are required' }, 400)
   }
 

@@ -3,9 +3,16 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { getAllHistorias, getHistoria, updateHistoria } from '../db'
-import { checkPassword, startSession, endSession, isAdmin } from './admin-auth'
+import { checkPassword, panelEnabled, startSession, endSession, isAdmin } from './admin-auth'
+import { createLimiter } from '../lib/rate-limit'
+import { clientIp } from '../lib/client-ip'
 
 const app = new Hono()
+
+// Intentos fallidos: por dirección y en total (por si vienen de muchas direcciones a la vez)
+const WINDOW_MS = 15 * 60_000
+const failuresByIp = createLimiter(8, WINDOW_MS)
+const failures     = createLimiter(100, WINDOW_MS)
 
 // ─── Public reads ─────────────────────────────────────────────────────────
 
@@ -26,14 +33,20 @@ app.get('/:mascotaId', c => {
 
 // ─── Admin auth ───────────────────────────────────────────────────────────
 
-const loginSchema = z.object({ password: z.string().min(1) })
+const loginSchema = z.object({ password: z.string().min(1).max(200) })
 
 app.post('/admin/login', async c => {
   let body: unknown
   try { body = await c.req.json() } catch { return c.json({ error: 'invalid json' }, 400) }
   const parsed = loginSchema.safeParse(body)
   if (!parsed.success) return c.json({ error: 'password required' }, 400)
+  if (!panelEnabled()) return c.json({ error: 'panel disabled' }, 503)
+  // La revisión va después del último await: así no la esquivan muchos intentos simultáneos
+  const ip = clientIp(c)
+  if (failuresByIp.blocked(ip) || failures.blocked('*')) return c.json({ error: 'too many attempts' }, 429)
   if (!checkPassword(parsed.data.password)) {
+    failuresByIp.hit(ip)
+    failures.hit('*')
     // Constant-ish delay to slow brute force
     await new Promise(r => setTimeout(r, 600))
     return c.json({ error: 'invalid credentials' }, 401)

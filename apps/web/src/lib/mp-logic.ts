@@ -12,7 +12,7 @@ export type ChatMode = 'free' | 'reactions'
 
 // Sin O, I, 0, 1 (se dictan por teléfono).
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-export const ROOM_CODE_LENGTH = 4
+export const ROOM_CODE_LENGTH = 6
 
 export function normalizeRoomCode(input: string): string {
   return input.toUpperCase().replace(/[^A-Z0-9]/g, '')
@@ -24,7 +24,7 @@ export function isRoomCode(s: string): boolean {
 
 /**
  * Saca el código (o el id de sala) de lo que el jugador escribe o pega:
- * "k7p2", " K7-P2 ", "https://…/room/K7P2", "https://…/lobby?code=K7P2".
+ * "k7p2qx", " K7P-2QX ", "https://…/room/K7P2QX", "https://…/lobby?code=K7P2QX".
  * Devuelve '' si no hay nada utilizable.
  */
 export function extractRoomRef(input: string): string {

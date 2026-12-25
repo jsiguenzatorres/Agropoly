@@ -1,4 +1,4 @@
-import { Room, Client } from 'colyseus'
+import { Room, Client } from '@colyseus/core'
 import {
   BOARD_DATA, STARTING_BALANCE, HOTEL_LEVEL,
   getNetWorth, shuffle, COSECHA_DECK, RIESGO_DECK,
@@ -13,6 +13,7 @@ import { readMatch, writeMatch } from './match-adapter'
 import {
   isAllowedReaction, parseChatMode, parseTurnLimit, parseTurnSeconds, RateLimiter, REACTION_COOLDOWN_MS,
   planAutopilot, planTradeResponse, stepKey, deadlineFor, generateRoomCode, rematchReady,
+  parsePlayerName, parseTokenId, parseMoney, MAX_PLAYERS, MAX_SPECTATORS,
   RECONNECT_SECONDS, type AutoAction,
 } from './room-logic'
 
@@ -33,6 +34,12 @@ const TICK_MS = 500
 const CHAT_COOLDOWN_MS = 700
 const LOBBY_RECONNECT_SECONDS = 60      // sala de espera: aguanta ir a compartir el código
 const REMATCH_GRACE_MS = 10_000        // tras un corte al final, los demás no quedan esperando
+const MAX_ROOMS = 500                  // tope de salas abiertas a la vez en el servidor
+const ERROR_LOG_MS = 1000              // como mucho un error anotado por segundo y por sala
+
+/** Número de casilla que manda el cliente; cualquier otra cosa se ignora. */
+const spaceId = (msg: { spaceId?: unknown } | undefined): number | null =>
+  Number.isInteger(msg?.spaceId) ? (msg!.spaceId as number) : null
 
 // Pago obligatorio de quien no responde: el piloto junta lo que falte antes que dejarlo quebrar
 function payForAbsent(m: Match): void {
@@ -42,12 +49,19 @@ function payForAbsent(m: Match): void {
 }
 
 export class GameRoom extends Room<GameStateSchema> {
-  maxClients = 6
+  maxClients = MAX_PLAYERS + MAX_SPECTATORS
+  private readonly spectators = new Set<string>()
+  private lastErrorLog = 0
   private startedAt = 0
   private persisted = false
 
-  // Códigos de sala en uso (un solo proceso de servidor, como hoy). Se liberan en onDispose.
-  private static activeCodes = new Set<string>()
+  // Código → id de sala (un solo proceso de servidor, como hoy). Se liberan en onDispose.
+  private static activeCodes = new Map<string, string>()
+
+  /** Para unirse con el código dictado. Las salas no se publican en ninguna lista. */
+  static roomIdByCode(code: string): string | undefined {
+    return GameRoom.activeCodes.get(code)
+  }
   private lastStepKey = ''
   private stepSince = 0
   private lastTradeKey = ''
@@ -58,8 +72,22 @@ export class GameRoom extends Room<GameStateSchema> {
 
   // ── Lifecycle ──────────────────────────────────────────────────────────────
 
+  /**
+   * Una excepción en un manejador se anota y la sala sigue. Sin esto, Colyseus apaga TODO el
+   * servidor ante cualquier error no atrapado.
+   */
+  onUncaughtException(error: Error, methodName: string) {
+    const now = Date.now()
+    if (now - this.lastErrorLog < ERROR_LOG_MS) return
+    this.lastErrorLog = now
+    console.error(`[GameRoom] ${this.roomId} error en ${methodName}: ${String(error.message).slice(0, 200)}`)
+  }
+
   onCreate(options: CreateOptions | undefined) {
     this.setState(new GameStateSchema())
+    if (GameRoom.activeCodes.size >= MAX_ROOMS) throw new Error('Hay demasiadas salas abiertas. Probá en un momento.')
+    // Sin prototipo: un mensaje llamado "__proto__" o "constructor" no debe encontrar un manejador
+    Object.setPrototypeOf(this['onMessageHandlers'], null)
     this.populateBoard()
     this.populateDecks()
 
@@ -68,10 +96,9 @@ export class GameRoom extends Room<GameStateSchema> {
     this.state.turnLimit   = parseTurnLimit(options?.turnLimit)
     let code = generateRoomCode()
     for (let i = 0; i < 50 && GameRoom.activeCodes.has(code); i++) code = generateRoomCode()
-    GameRoom.activeCodes.add(code)
+    GameRoom.activeCodes.set(code, this.roomId)
     this.state.roomCode = code
-    // Metadata visible en el listado de salas: permite unirse por código.
-    void this.setMetadata({ code, turnSeconds: this.state.turnSeconds, chatMode: this.state.chatMode })
+    void this.setPrivate(true)   // fuera del listado público: se entra con el código o el enlace
 
     // Latido del piloto automático y de los plazos de turno.
     this.clock.setInterval(() => this.tick(), TICK_MS)
@@ -99,27 +126,18 @@ export class GameRoom extends Room<GameStateSchema> {
     this.onMessage('use_jail_card', client => this.guard(client, 'use_jail_card', () => this.play(play.useJailFreeCard)))
     this.onMessage('roll_for_jail', client => this.guard(client, 'roll_for_jail', () => this.play(play.rollForJail)))
     this.onMessage('end_turn',      client => this.guard(client, 'end_turn', () => this.endTurn()))
-    this.onMessage('build',
-      (client, msg: { spaceId: number }) =>
-        this.guard(client, 'build', () => this.play(m => play.build(m, msg?.spaceId)))
-    )
-    this.onMessage('sell_building',
-      (client, msg: { spaceId: number }) =>
-        this.guard(client, 'sell_building', () => this.play(m => play.sellBuilding(m, msg?.spaceId)))
-    )
-    this.onMessage('mortgage',
-      (client, msg: { spaceId: number }) =>
-        this.guard(client, 'mortgage', () => this.play(m => play.mortgage(m, msg?.spaceId)))
-    )
-    this.onMessage('unmortgage',
-      (client, msg: { spaceId: number }) =>
-        this.guard(client, 'unmortgage', () => this.play(m => play.unmortgage(m, msg?.spaceId)))
-    )
+    for (const action of ['build', 'sell_building', 'mortgage', 'unmortgage'] as const) {
+      const rule = { build: play.build, sell_building: play.sellBuilding, mortgage: play.mortgage, unmortgage: play.unmortgage }[action]
+      this.onMessage(action, (client, msg: { spaceId: number }) => {
+        const id = spaceId(msg)
+        if (id !== null) this.guard(client, action, () => this.play(m => rule(m, id)))
+      })
+    }
     // Auction messages — guarded by current bidder, not current player
-    this.onMessage('place_bid',
-      (client, msg: { amount: number }) =>
-        this.auctionGuard(client, () => this.play(m => play.placeBid(m, msg?.amount)))
-    )
+    this.onMessage('place_bid', (client, msg: { amount: number }) => {
+      const amount = msg?.amount
+      if (Number.isSafeInteger(amount)) this.auctionGuard(client, () => this.play(m => play.placeBid(m, amount)))
+    })
     this.onMessage('pass_auction',
       client => this.auctionGuard(client, () => this.play(play.passAuction))
     )
@@ -137,7 +155,7 @@ export class GameRoom extends Room<GameStateSchema> {
       const player = this.state.players.find((p: PlayerState) => p.id === client.sessionId)
       if (!player) return
       if (!this.chatLimiter.allow(client.sessionId, Date.now())) return
-      const text = String(msg?.text ?? '').slice(0, 200).trim()
+      const text = typeof msg?.text === 'string' ? msg.text.slice(0, 200).trim() : ''
       if (!text) return
       this.broadcast('chat_msg', { fromId: client.sessionId, fromName: player.name, text, ts: Date.now() })
     })
@@ -151,37 +169,43 @@ export class GameRoom extends Room<GameStateSchema> {
     })
 
     this.onMessage('rematch', client => this.voteRematch(client.sessionId))
+    // Los tipos desconocidos se descartan en silencio: Colyseus los anotaría uno por uno en el registro
+    this.onMessage('*', () => {})
 
     console.log(`[GameRoom] Created — roomId=${this.roomId} code=${code}`)
   }
 
-  onJoin(client: Client, options: JoinOptions) {
+  onJoin(client: Client, options: JoinOptions | null) {
     // El cliente usa esta hora para que la cuenta regresiva no dependa de su propio reloj.
     client.send('server_time', Date.now())
     // Spectators may join at any time — they don't enter the players array
-    if (options.spectator) {
-      console.log(`[GameRoom] Spectator ${options.name ?? client.sessionId} joined`)
+    if (options?.spectator) {
+      if (this.spectators.size >= MAX_SPECTATORS) throw new Error('Ya hay demasiados espectadores en esta sala.')
+      this.spectators.add(client.sessionId)
       return
     }
     if (this.state.phase !== 'waiting') throw new Error('La partida ya empezó. Podés entrar como espectador.')
+    if (this.state.players.length >= MAX_PLAYERS) throw new Error('La sala está llena.')
     const player = new PlayerState()
     player.id      = client.sessionId
-    player.name    = (options.name ?? 'Jugador').slice(0, 20)
-    player.tokenId = options.tokenId ?? 'maiz'
+    player.name    = parsePlayerName(options?.name)
+    player.tokenId = parseTokenId(options?.tokenId)
     player.balance = STARTING_BALANCE
     if (this.state.players.length === 0) {
       player.isHost     = true
       this.state.hostId = client.sessionId
-      this.state.educationalMode = !!options.educationalMode
+      this.state.educationalMode = !!options?.educationalMode
     }
     this.state.players.push(player)
-    console.log(`[GameRoom] ${player.name} joined (${this.state.players.length}/${this.maxClients})`)
+    // Sin nombres en el registro: lo escribe cualquiera
+    console.log(`[GameRoom] jugador entró en ${this.roomId} (${this.state.players.length}/${MAX_PLAYERS})`)
   }
 
   async onLeave(client: Client, consented: boolean) {
     const player = this.state.players.find((p: PlayerState) => p.id === client.sessionId)
     this.reactionLimiter.forget(client.sessionId)
     this.chatLimiter.forget(client.sessionId)
+    this.spectators.delete(client.sessionId)
     if (!player) return
     // Se espera a quien perdió la conexión: en la sala de espera sin quitarlo, y en partida
     // dejando que el piloto automático seguro juegue por él (cierre de pestaña, señal, etc.).
@@ -193,7 +217,7 @@ export class GameRoom extends Room<GameStateSchema> {
       try {
         await this.allowReconnection(client, inLobby ? LOBBY_RECONNECT_SECONDS : RECONNECT_SECONDS)
         player.connected = true
-        console.log(`[GameRoom] ${player.name} reconnected`)
+        console.log(`[GameRoom] jugador reconectado en ${this.roomId}`)
         return
       } catch {
         // venció el plazo: se trata como abandono
@@ -202,20 +226,19 @@ export class GameRoom extends Room<GameStateSchema> {
     if (this.state.phase === 'waiting') { this.removeFromLobby(player.id); return }
     if (this.state.phase === 'game_over') { this.maybeStartRematch(); return }
     this.forfeit(player)
-    console.log(`[GameRoom] ${player.name} left`)
+    console.log(`[GameRoom] jugador abandonó ${this.roomId}`)
   }
 
   private removeFromLobby(id: string) {
     const idx = this.state.players.findIndex((p: PlayerState) => p.id === id)
     if (idx < 0) return
-    const name = this.state.players[idx]!.name
     this.state.players.splice(idx, 1)
     const newHost = this.state.players[0]
     if (this.state.hostId === id && newHost) {
       newHost.isHost = true
       this.state.hostId = newHost.id
     }
-    console.log(`[GameRoom] ${name} left the lobby`)
+    console.log(`[GameRoom] jugador salió de la sala ${this.roomId}`)
   }
 
   /** Abandono definitivo: sus bienes vuelven al Banco y la partida sigue sin esperarlo. */
@@ -227,7 +250,7 @@ export class GameRoom extends Room<GameStateSchema> {
   }
 
   onDispose() {
-    GameRoom.activeCodes.delete(this.state.roomCode)
+    GameRoom.activeCodes.delete(this.state?.roomCode ?? '')
     console.log(`[GameRoom] Disposing ${this.roomId}`)
   }
 
@@ -350,8 +373,6 @@ export class GameRoom extends Room<GameStateSchema> {
       p.isHost = p.id === s.hostId
     })
     s.board.forEach((b: BoardSpaceState) => { b.ownerId = ''; b.buildings = 0; b.mortgaged = false })
-    s.cosechaDeckIds.clear()
-    s.riesgoDeckIds.clear()
     this.populateDecks()
     s.hasPendingCard = false
     s.pendingCard.id = ''
@@ -399,10 +420,8 @@ export class GameRoom extends Room<GameStateSchema> {
   }
 
   private populateDecks() {
-    const cosecha = shuffle([...COSECHA_DECK])
-    const riesgo  = shuffle([...RIESGO_DECK])
-    cosecha.forEach(c => this.state.cosechaDeckIds.push(c.id))
-    riesgo .forEach(c => this.state.riesgoDeckIds .push(c.id))
+    this.state.cosechaDeckIds = shuffle([...COSECHA_DECK]).map(c => c.id)
+    this.state.riesgoDeckIds  = shuffle([...RIESGO_DECK]).map(c => c.id)
   }
 
   // ── Guards ─────────────────────────────────────────────────────────────────
@@ -465,12 +484,13 @@ export class GameRoom extends Room<GameStateSchema> {
   }) {
     if (!msg || typeof msg.to !== 'string') return
     // Lo que llega del cliente se normaliza; un monto que no sea número se rechaza
-    const money = (value: number) => Math.max(0, Math.floor(value || 0))
+    const giveMoney = parseMoney(msg.giveMoney), wantMoney = parseMoney(msg.wantMoney)
+    if (giveMoney === null || wantMoney === null) return
     const slot = (propId: number) => (Number.isInteger(propId) && propId >= 0 ? propId : -1)
     const offer: TradeOffer = {
       fromId, toId: msg.to,
-      giveMoney: money(msg.giveMoney), givePropertyId: slot(msg.giveProp),
-      wantMoney: money(msg.wantMoney), wantPropertyId: slot(msg.wantProp),
+      giveMoney, givePropertyId: slot(msg.giveProp),
+      wantMoney, wantPropertyId: slot(msg.wantProp),
     }
     if (!play.canProposeTrade(readMatch(this.state).game, offer)) return
     const t = this.state.tradeOffer

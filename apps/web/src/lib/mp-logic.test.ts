@@ -16,27 +16,27 @@ describe('mp-logic · constantes alineadas con el servidor', () => {
 
 describe('mp-logic · códigos', () => {
   it('normaliza', () => {
-    expect(normalizeRoomCode(' k7-p2 ')).toBe('K7P2')
+    expect(normalizeRoomCode(' k7p-2qx ')).toBe('K7P2QX')
   })
   it('valida', () => {
-    expect(isRoomCode('K7P2')).toBe(true)
+    expect(isRoomCode('K7P2QX')).toBe(true)
     expect(isRoomCode('K7P')).toBe(false)
     expect(isRoomCode('K7O2')).toBe(false)
   })
   it('extrae de texto, enlaces y ids largos', () => {
-    expect(extractRoomRef('k7p2')).toBe('K7P2')
-    expect(extractRoomRef(' K7-P2 ')).toBe('K7P2')
-    expect(extractRoomRef('https://agropoly.app/room/k7p2')).toBe('K7P2')
-    expect(extractRoomRef('https://agropoly.app/lobby?code=k7p2')).toBe('K7P2')
+    expect(extractRoomRef('k7p2qx')).toBe('K7P2QX')
+    expect(extractRoomRef(' K7P-2QX ')).toBe('K7P2QX')
+    expect(extractRoomRef('https://agropoly.app/room/k7p2qx')).toBe('K7P2QX')
+    expect(extractRoomRef('https://agropoly.app/lobby?code=k7p2qx')).toBe('K7P2QX')
     expect(extractRoomRef('abcDEF123xyz')).toBe('abcDEF123xyz')   // id de sala largo: intacto
     expect(extractRoomRef('   ')).toBe('')
   })
   it('arma el enlace y el mensaje de WhatsApp', () => {
-    expect(roomShareUrl('https://x.app/', 'K7P2')).toBe('https://x.app/room/K7P2')
-    const w = whatsappShareLink('https://x.app', 'K7P2')
+    expect(roomShareUrl('https://x.app/', 'K7P2QX')).toBe('https://x.app/room/K7P2QX')
+    const w = whatsappShareLink('https://x.app', 'K7P2QX')
     expect(w.startsWith('https://wa.me/?text=')).toBe(true)
-    expect(decodeURIComponent(w)).toContain('https://x.app/room/K7P2')
-    expect(decodeURIComponent(w)).toContain('K7P2')
+    expect(decodeURIComponent(w)).toContain('https://x.app/room/K7P2QX')
+    expect(decodeURIComponent(w)).toContain('K7P2QX')
   })
 })
 
