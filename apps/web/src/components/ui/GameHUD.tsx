@@ -5,7 +5,6 @@ import { TurnTimerChip } from './MultiStatus'
 import { useGameSource } from '../../store/useGameSource'
 import { sfx } from '../../lib/sfx'
 import { DIALOGUES } from '../../lib/mascot-dialogues'
-import { EDU_TIPS } from '../../lib/edu-tips'
 import { postSoloSession } from '../../lib/sessions-api'
 import {
   HOTEL_LEVEL, getNetWorth, receivedGoSalary, mustRaiseFunds, fundingPlan,
@@ -33,6 +32,7 @@ import { WeatherMeter } from './WeatherMeter'
 import { isContract } from './ContractCard'
 import { useInspectorStore } from '../../store/inspectorStore'
 import { usePresentationStore } from '../../store/presentationStore'
+import { useLearningStore } from '../../store/learningStore'
 import { CardMoneyLine } from './CardMoneyLine'
 
 const GROUP_NAMES: Record<number, string> = {
@@ -57,9 +57,8 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
     placeBid, passAuction, auction,
     useJailFreeCard: playJailFreeCard,
   } = src
-  // Mascot/EduTip state lives only in the local gameStore — both modes use it
+  // Mascot state lives only in the local gameStore — both modes use it
   const showMascot = useGameStore(s => s.showMascot)
-  const showEduTip = useGameStore(s => s.showEduTip)
   const absentIds = useMultiplayerStore(s => s.absentIds)
 
   const player = game?.players[game?.currentPlayerIndex ?? 0] ?? null
@@ -330,6 +329,8 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
     if (receivedGoSalary(prev, player.position, player.jailed)) { showMascot(DIALOGUES.go_pass()); return }
 
     if (isMyTurn) {
+      // Si Maicita tiene una pregunta sobre esta decisión, no se le habla encima
+      if (useLearningStore.getState().advice?.when === 'before') return
       if      (pending === 'roll')        showMascot(DIALOGUES.roll_human())
       else if (pending === 'buy')         showMascot(DIALOGUES.buy())
       else if (pending === 'cosecha')     showMascot(DIALOGUES.cosecha())
@@ -342,25 +343,6 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
       const winner = game.players.find(p => p.id === game.winner)
       if (winner) showMascot(DIALOGUES.win(winner.name))
     }
-  }, [pending, game?.currentPlayerIndex]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // ── Educational mode: BFA tips on key events ────────────────────────────────
-  // Track each player's previous position to detect "passed GO"
-  const prevPositions = useRef<Record<string, number>>({})
-  useEffect(() => {
-    if (!game?.educationalMode || !player) return
-
-    const prev = prevPositions.current[player.id] ?? player.position
-    const passedGo = receivedGoSalary(prev, player.position, player.jailed)
-    prevPositions.current[player.id] = player.position
-
-    if (passedGo)                       { showEduTip(EDU_TIPS.go_pass()); return }
-    if (pending === 'buy'      && Math.random() < 0.6) showEduTip(EDU_TIPS.buy())
-    else if (pending === 'pay_rent' && Math.random() < 0.5) showEduTip(EDU_TIPS.pay_rent())
-    else if (pending === 'pay_tax'  && Math.random() < 0.7) showEduTip(EDU_TIPS.pay_tax())
-    else if (pending === 'cosecha'  && Math.random() < 0.5) showEduTip(EDU_TIPS.cosecha())
-    else if (pending === 'riesgo'   && Math.random() < 0.6) showEduTip(EDU_TIPS.riesgo())
-    else if (pending === 'jail_choice')                     showEduTip(EDU_TIPS.jail())
   }, [pending, game?.currentPlayerIndex]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // AI auto-play — waits until animation finishes; only in solo mode
@@ -670,7 +652,6 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
                       sfx.buy(); build(spaceId)
                       // If this build creates a hotel (level 5), La Vaquita reacts
                       if (level + 1 >= HOTEL_LEVEL) showMascot(DIALOGUES.hotel_built())
-                      if (game.educationalMode && Math.random() < 0.4) showEduTip(EDU_TIPS.build())
                     }}
                   />
                   {mode === 'multi' && (

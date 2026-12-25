@@ -5,7 +5,8 @@ import { useMultiplayerStore } from '../store/multiplayerStore'
 import { GameModeProvider } from '../store/GameModeContext'
 import { GameHUD } from '../components/ui/GameHUD'
 import { MascotOverlay } from '../components/ui/MascotOverlay'
-import { EduTipOverlay } from '../components/ui/EduTipOverlay'
+import { CoachCard } from '../components/ui/CoachCard'
+import { KnowledgeCheck } from '../components/ui/KnowledgeCheck'
 import { VictoryScreen } from '../components/ui/VictoryScreen'
 import { QuizModal } from '../components/ui/QuizModal'
 import { TradeIncomingModal, TradeWaitingModal } from '../components/ui/TradeModal'
@@ -34,6 +35,7 @@ import { TravelCinematic } from '../components/ui/TravelCinematic'
 import { AuctionStage } from '../components/ui/AuctionStage'
 import { TurnAnnouncer } from '../components/ui/TurnAnnouncer'
 import { usePresentationStore } from '../store/presentationStore'
+import { useLearningStore } from '../store/learningStore'
 
 const GameScene = lazy(() => import('../components/three/GameScene'))
 
@@ -42,6 +44,25 @@ function ActiveQuizModal() {
   const dismiss = useGameStore(s => s.dismissQuiz)
   if (!quiz) return null
   return <QuizModal quiz={quiz} onClose={dismiss} />
+}
+
+/** Preguntas del inicio, jugando solo. En línea se ofrecen en la sala de espera, para no gastar el turno. */
+function BeforeCheck() {
+  const name = useGameStore(s => s.game?.educationalMode ? s.game.players.find(p => !p.isAI)?.name : undefined)
+  const asked = useLearningStore(s => s.asked)
+  const saveBefore = useLearningStore(s => s.saveBefore)
+  const setBusy = usePresentationStore(s => s.setBusy)
+  const [open, setOpen] = useState(!asked)
+  const show = open && !!name
+  useEffect(() => { setBusy('check', show, Infinity); return () => setBusy('check', false) }, [show, setBusy])
+  if (!show) return null
+  return (
+    <KnowledgeCheck
+      moment="before"
+      onAnswered={answers => saveBefore(name, answers)}
+      onClose={() => { if (!useLearningStore.getState().asked) saveBefore(name, null); setOpen(false) }}
+    />
+  )
 }
 
 function ActiveTradeModal() {
@@ -105,6 +126,7 @@ export function Component() {
   // so it doesn't replay on re-renders, but DOES replay on a new "Nueva partida".
   const lastIntroGameId = useRef<number>(-1)
   const [showIntro, setShowIntro] = useState(false)
+  const [introDone, setIntroDone] = useState(false)
   useEffect(() => {
     if (!game) return
     const id = mode === 'solo' ? soloGameId : 0  // multi: only on join (no gameId equivalent yet)
@@ -133,7 +155,7 @@ export function Component() {
   // Mientras ruedan los dados o corre la intro, narradores y computadora esperan
   const setBusy = usePresentationStore(s => s.setBusy)
   const endRoll = useCallback(() => setActiveRoll(null), [])
-  const endIntro = useCallback(() => setShowIntro(false), [])
+  const endIntro = useCallback(() => { setShowIntro(false); setIntroDone(true) }, [])
   useEffect(() => { setBusy('dice', !!activeRoll) }, [activeRoll, setBusy])
   useEffect(() => { setBusy('intro', showIntro, Infinity) }, [showIntro, setBusy])
   useEffect(() => () => usePresentationStore.getState().reset(), [])
@@ -175,7 +197,8 @@ export function Component() {
         </div>
         <GameHUD mode={mode} />
         <MascotOverlay />
-        <EduTipOverlay />
+        <CoachCard mode={mode} />
+        {mode === 'solo' && introDone && <BeforeCheck />}
         <ActiveQuizModal />
         {mode === 'multi' && <ActiveTradeModal />}
         {mode === 'multi' && <ChatPanel />}

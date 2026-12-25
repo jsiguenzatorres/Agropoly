@@ -5,7 +5,7 @@
 import type { TokenId } from '@agropoly/game-engine'
 
 export const TOKEN_EMOJI: Record<TokenId, string> = {
-  maiz: '🌽', cafe: '☕', vaca: '🐄', tractor: '🚜', milpa: '🌿', pez: '🐟', verduras: '🫑', cerdo: '🐷', ternero: '🐮', ternera: '🐮',
+  maiz: '🌽', cafe: '☕', vaca: '🐄', tractor: '🚜', milpa: '🌿', pez: '🐟', verduras: '🍅', cerdo: '🐷', ternero: '🐮', ternera: '🐮',
 }
 
 export const TOKEN_NICKNAME: Record<TokenId, string> = {

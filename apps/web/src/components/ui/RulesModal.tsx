@@ -187,7 +187,7 @@ function Cartas() {
       <H>Tarjetas de Imprevistos (24)</H>
       <P>Eventos imprevistos: sequías, plagas, heladas, multas, fluctuaciones de mercado. Generalmente cobran o te mueven a posiciones desfavorables. Algunas dan respiros (subsidios, restructuraciones).</P>
       <H>Modo Educativo</H>
-      <P>Si activaste el modo educativo en el lobby, las cartas también disparan mini-quizes con explicaciones financieras del BFA. Aprendés mientras jugás.</P>
+      <P>Viene encendido y se puede apagar en el lobby. Maicita te hace preguntas según tu jugada, algunas tarjetas traen una pregunta corta y al terminar ves tu finca en tres decisiones. No cambia las reglas.</P>
     </>
   )
 }

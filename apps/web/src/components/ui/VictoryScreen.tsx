@@ -15,6 +15,7 @@ import { shareResult, SHARE_MESSAGES } from '../../lib/share-result'
 import { playHaptic } from '../../lib/haptics'
 import { Confetti } from './Confetti'
 import { PlayerLedger } from './PlayerLedger'
+import { LearningReport } from './LearningReport'
 
 
 const VICTORY_KEYFRAMES = `
@@ -263,6 +264,9 @@ export function VictoryScreen({ mode }: { mode: 'solo' | 'multi' }) {
               <PlayerLedger key={s.player.id} player={s.player} board={game.board} place={i + 1} isWinner={s.isWinner} />
             ))}
           </div>
+
+          {/* Cierre educativo: lo que decidió quien juega y lo que se lleva a casa */}
+          {game.educationalMode && !(mode === 'multi' && isSpectator) && <LearningReport mode={mode} />}
 
           {/* Concepts seen (educational mode only) */}
           {mode === 'solo' && game.educationalMode && conceptosVist.length > 0 && (

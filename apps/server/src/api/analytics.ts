@@ -16,6 +16,7 @@ export const EVENT_TYPES = [
   'game_started', 'game_ended', 'card_revealed', 'bankruptcy', 'trade_completed', 'concept_learned',
   'share_card_generated', 'share_card_shared', 'fx_settings_changed', 'fx_fps_probe',
   'daily_challenge_started', 'daily_challenge_completed',
+  'learning_report', 'learning_check', 'learning_commitment',
 ] as const
 
 const MAX_PAYLOAD_CHARS = 2048

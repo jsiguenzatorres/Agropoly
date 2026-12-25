@@ -53,6 +53,18 @@ const router = createBrowserRouter([
     lazy: () => import('./routes/achievements'),
   },
   {
+    path: '/aprende',
+    lazy: () => import('./routes/aprende'),
+  },
+  {
+    path: '/feria',
+    lazy: () => import('./routes/feria'),
+  },
+  {
+    path: '/facilitador',
+    lazy: () => import('./routes/facilitador'),
+  },
+  {
     path: '/historias',
     lazy: () => import('./routes/historias'),
   },

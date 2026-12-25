@@ -246,6 +246,22 @@ export interface AnalyticsSummary {
   byDay:            Array<{ day: string; sessions: number; events: number }>
   topCardActions:   Array<{ action: string; count: number }>
   tokensUsage:      Array<{ tokenId: string; uses: number; wins: number }>
+  learning:         LearningSummary
+}
+
+/** Lo que se aprende. Llega sin nombre: solo se puede ver sumado. */
+export interface LearningSummary {
+  reports:      number          // cierres vistos
+  bills:        number          // pagos que tocaron…
+  forcedBills:  number          // …y los que obligaron a vender o hipotecar
+  buys:         number          // compras…
+  tightBuys:    number          // …y las que dejaron menos de ƒ200
+  trained:      number          // personas con 4 de 5 al terminar
+  paired:       number          // respondieron antes y después
+  avgBefore:    number
+  avgAfter:     number
+  byHabit:      Array<{ habit: string; before: number; after: number }>   // aciertos, solo de quienes respondieron las dos veces
+  commitments:  Array<{ habit: string; count: number }>
 }
 
 const stmtTotalSessions = db.prepare(`SELECT COUNT(*) AS n FROM game_sessions WHERE ended_at BETWEEN @from AND @to`)
@@ -301,6 +317,40 @@ const stmtTokens = db.prepare(`
   ORDER BY uses DESC
 `)
 
+const DATA = `(CASE WHEN json_valid(payload) THEN payload ELSE '{}' END)`
+const RANGE = `ts BETWEEN @from AND @to`
+const stmtLearnReports = db.prepare(`
+  SELECT COUNT(*) AS reports,
+    COALESCE(SUM(json_extract(${DATA}, '$.bills')), 0)       AS bills,
+    COALESCE(SUM(json_extract(${DATA}, '$.forcedBills')), 0) AS forcedBills,
+    COALESCE(SUM(json_extract(${DATA}, '$.buys')), 0)        AS buys,
+    COALESCE(SUM(json_extract(${DATA}, '$.tightBuys')), 0)   AS tightBuys
+  FROM analytics_events WHERE event_type = 'learning_report' AND ${RANGE}
+`)
+const stmtLearnTrained = db.prepare(`
+  SELECT COUNT(*) AS trained FROM analytics_events
+  WHERE event_type = 'learning_check' AND ${RANGE} AND json_extract(${DATA}, '$.trained') = 1
+`)
+const PAIRED = `event_type = 'learning_check' AND ${RANGE} AND json_type(${DATA}, '$.before') = 'integer'`
+const stmtLearnScores = db.prepare(`
+  SELECT COUNT(*) AS paired,
+    COALESCE(ROUND(AVG(json_extract(${DATA}, '$.before')), 1), 0) AS avgBefore,
+    COALESCE(ROUND(AVG(json_extract(${DATA}, '$.score')), 1), 0)  AS avgAfter
+  FROM analytics_events WHERE ${PAIRED}
+`)
+const stmtLearnHabits = db.prepare(`
+  SELECT habit, SUM(moment = 'before') AS before, SUM(moment = 'after') AS after FROM (
+    SELECT j.value AS habit, 'before' AS moment FROM analytics_events, json_each(${DATA}, '$.rightBefore') j WHERE ${PAIRED}
+    UNION ALL
+    SELECT j.value, 'after' FROM analytics_events, json_each(${DATA}, '$.right') j WHERE ${PAIRED}
+  ) GROUP BY habit ORDER BY after DESC LIMIT 20
+`)
+const stmtLearnCommitments = db.prepare(`
+  SELECT COALESCE(json_extract(${DATA}, '$.habit'), 'unknown') AS habit, COUNT(*) AS count
+  FROM analytics_events WHERE event_type = 'learning_commitment' AND ${RANGE}
+  GROUP BY habit ORDER BY count DESC LIMIT 20
+`)
+
 export function analyticsSummary(fromTs = 0, toTs = Date.now()): AnalyticsSummary {
   const args = { from: fromTs, to: toTs }
   return {
@@ -317,6 +367,13 @@ export function analyticsSummary(fromTs = 0, toTs = Date.now()): AnalyticsSummar
     byDay:           stmtByDay.all(args)           as Array<{ day: string; sessions: number; events: number }>,
     topCardActions:  stmtTopCardActions.all(args)  as Array<{ action: string; count: number }>,
     tokensUsage:     stmtTokens.all(args)          as Array<{ tokenId: string; uses: number; wins: number }>,
+    learning: {
+      ...stmtLearnReports.get(args) as Pick<LearningSummary, 'reports' | 'bills' | 'forcedBills' | 'buys' | 'tightBuys'>,
+      ...stmtLearnTrained.get(args) as Pick<LearningSummary, 'trained'>,
+      ...stmtLearnScores.get(args)  as Pick<LearningSummary, 'paired' | 'avgBefore' | 'avgAfter'>,
+      byHabit:     stmtLearnHabits.all(args)      as LearningSummary['byHabit'],
+      commitments: stmtLearnCommitments.all(args) as LearningSummary['commitments'],
+    },
   }
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { TURN_LIMITS } from '@agropoly/game-engine'
 import { type TokenId } from '../lib/design-tokens'
 import { TokenIcon } from '../components/ui/TokenIcon'
@@ -41,7 +41,7 @@ export function Component() {
   const [name, setName]       = useState('')
   const [token, setToken]     = useState<TokenId>('maiz')
   const [aiCount, setAiCount] = useState(2)
-  const [eduMode, setEduMode] = useState(false)
+  const [eduMode, setEduMode] = useState(true)
   const [roomCode, setRoomCode] = useState(codeFromUrl)
   const [turnSeconds, setTurnSeconds] = useState(0)
   const [turnLimit, setTurnLimit] = useState(0)
@@ -212,7 +212,7 @@ export function Component() {
 
         {/* Modo educativo */}
         <button
-          type="button"
+          type="button" role="switch" aria-checked={eduMode}
           onClick={() => setEduMode(v => !v)}
           className="flex items-center gap-3 cursor-pointer w-fit text-left"
         >
@@ -221,6 +221,10 @@ export function Component() {
           </div>
           <span className="text-sm text-bfa-cream/70">Modo Educativo BFA</span>
         </button>
+        <p className="text-[10px] text-bfa-cream/50 -mt-4">
+          Maicita te pregunta según tu jugada y al final ves qué decidiste.{' '}
+          <Link to="/facilitador" className="underline text-bfa-gold-500">Hoja del facilitador</Link>
+        </p>
 
         {/* Límite de turnos (opcional) */}
         <div className="flex flex-col gap-1.5">

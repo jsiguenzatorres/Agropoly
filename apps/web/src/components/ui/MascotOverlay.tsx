@@ -535,7 +535,7 @@ export function MascotOverlay() {
   const mascotSeq     = useGameStore(s => s.mascotSeq)
   const mascot        = useGameStore(s => s.mascot)
   const dismissMascot = useGameStore(s => s.dismissMascot)
-  const panelOpen     = usePresentationStore(s => s.panelOpen)
+  const hidden        = usePresentationStore(s => s.panelOpen || s.coachOpen)
 
   const [line, setLine]   = useState<typeof mascot>(null)
   const [shown, setShown] = useState(false)
@@ -553,8 +553,8 @@ export function MascotOverlay() {
   // Saca la siguiente frase de la cola, cuando la pantalla esté libre (dados, recorrido, etc.)
   const pump = useCallback(() => {
     if (speaking.current || queue.current.length === 0) return
-    const { cardOpen, panelOpen: listOpen } = usePresentationStore.getState()
-    if (isScreenBusy() || cardOpen || listOpen) { clearAll(); later(pump, 250); return }
+    const { cardOpen, panelOpen, coachOpen } = usePresentationStore.getState()
+    if (isScreenBusy() || cardOpen || panelOpen || coachOpen) { clearAll(); later(pump, 250); return }
     const next = queue.current.shift()!
     speaking.current = true
     clearAll()
@@ -608,7 +608,7 @@ export function MascotOverlay() {
     later(() => { speaking.current = false; dismissMascot() }, 450)
   }
 
-  if (!line || panelOpen) return null
+  if (!line || hidden) return null
 
   // Don Fomento + Don Café go on the right; everyone else on the left
   const isRight = line.id === 'don_fomento' || line.id === 'don_cafe'

@@ -15,6 +15,9 @@ interface PresentationState {
   /** Lista para juntar dinero abierta: el globo del personaje se oculta para no taparla. */
   panelOpen: boolean
   setPanelOpen: (open: boolean) => void
+  /** Maicita está preguntando algo sobre la jugada: los demás personajes esperan. */
+  coachOpen: boolean
+  setCoachOpen: (open: boolean) => void
   setBusy: (key: string, on: boolean, maxMs?: number) => void
   reset: () => void
 }
@@ -25,6 +28,8 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
   setCardOpen: cardOpen => set({ cardOpen }),
   panelOpen: false,
   setPanelOpen: panelOpen => set({ panelOpen }),
+  coachOpen: false,
+  setCoachOpen: coachOpen => set({ coachOpen }),
   setBusy(key, on, maxMs = MAX_HOLD_MS) {
     clearTimeout(timers.get(key))
     timers.delete(key)
@@ -36,7 +41,7 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
   reset() {
     timers.forEach(clearTimeout)
     timers.clear()
-    set({ busy: [], cardOpen: false, panelOpen: false })
+    set({ busy: [], cardOpen: false, panelOpen: false, coachOpen: false })
   },
 }))
 

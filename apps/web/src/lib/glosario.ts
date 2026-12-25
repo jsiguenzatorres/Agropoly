@@ -1,4 +1,7 @@
 // Glosario financiero BFA — 30 conceptos con analogía salvadoreña y producto BFA asociado
+// PENDIENTE: revisión de los textos por el BFA (ver docs/EDUCACION_FINANCIERA.md).
+
+import { seededShuffle } from './daily-challenge'
 
 export interface ConceptoFinanciero {
   id: string
@@ -39,7 +42,7 @@ export const GLOSARIO: Record<string, ConceptoFinanciero> = {
     id: 'inversion',
     termino: 'Inversión',
     definicion: 'Poner dinero o esfuerzo hoy esperando recibir más mañana.',
-    analogia: 'Sembrar maíz: gastás semilla y agua, cosechás 100 veces más.',
+    analogia: 'Sembrar maíz: gastás hoy en semilla y abono para cosechar después. Si llueve mal, podés perder.',
   },
   liquidez: {
     id: 'liquidez',
@@ -57,8 +60,8 @@ export const GLOSARIO: Record<string, ConceptoFinanciero> = {
   hipoteca: {
     id: 'hipoteca',
     termino: 'Hipoteca',
-    definicion: 'Usar una propiedad como garantía para obtener un préstamo.',
-    analogia: 'Le dejás al banco las llaves de tu finca a cambio de dinero. Si pagás, la recuperás.',
+    definicion: 'Préstamo respaldado por una propiedad: si no se paga, la propiedad se puede perder.',
+    analogia: 'Seguís viviendo y sembrando en tu finca, pero la escritura queda en garantía hasta que terminés de pagar.',
   },
   renta: {
     id: 'renta',
@@ -94,7 +97,7 @@ export const GLOSARIO: Record<string, ConceptoFinanciero> = {
     id: 'rentabilidad',
     termino: 'Rentabilidad',
     definicion: 'Ganancia que produce una inversión, expresada como porcentaje.',
-    analogia: 'Si pagás ƒ100 por una vaca y vendés su leche en ƒ150 al año, tu rentabilidad es 50%.',
+    analogia: 'Si gastás ƒ100 en sembrar frijol y lo vendés en ƒ150, ganaste ƒ50: tu rentabilidad es 50%.',
   },
   pasivo: {
     id: 'pasivo',
@@ -124,9 +127,9 @@ export const GLOSARIO: Record<string, ConceptoFinanciero> = {
   seguro: {
     id: 'seguro',
     termino: 'Seguro agrícola',
-    definicion: 'Pago periódico que cubre pérdidas por eventos climáticos o plagas.',
+    definicion: 'Pago periódico para que, si hay una pérdida cubierta por el contrato, el seguro pague una parte.',
     analogia: 'Como pagar la cuota del comité de emergencias antes de la sequía.',
-    productoBFA: 'Seguro Agrícola BFA',
+    productoBFA: 'Preguntá en el BFA qué seguros hay y qué cubre cada uno.',
   },
   impuesto: {
     id: 'impuesto',
@@ -179,8 +182,8 @@ export const GLOSARIO: Record<string, ConceptoFinanciero> = {
   apalancamiento: {
     id: 'apalancamiento',
     termino: 'Apalancamiento',
-    definicion: 'Usar dinero prestado para multiplicar la capacidad de inversión.',
-    analogia: 'Pedís ƒ1000 al banco, comprás dos vacas y producís ƒ3000 al año.',
+    definicion: 'Usar dinero prestado para invertir más. Aumenta la ganancia si sale bien y la pérdida si sale mal.',
+    analogia: 'Pedís prestado para comprar dos vacas: si dan leche, ganás más; si se enferman, igual debés la cuota.',
   },
   utilidad: {
     id: 'utilidad',
@@ -246,11 +249,11 @@ export const QUIZ_BANK: QuizQuestion[] = [
     pregunta: '¿Qué es apalancamiento financiero?',
     opciones: [
       'Pagar deudas con más deudas',
-      'Usar préstamos para multiplicar capacidad de inversión',
+      'Usar dinero prestado para invertir más',
       'Esconder dinero del banco',
     ],
     correcta: 1,
-    explicacion: 'El apalancamiento bien usado multiplica tus ingresos: pedís crédito BFA, invertís productivamente y devolvés con ganancia.',
+    explicacion: 'Con dinero prestado podés ganar más, pero también perder más: la deuda se paga aunque el negocio salga mal. Antes de pedir, sabé cuánto devolvés en total.',
   },
   {
     conceptoId: 'cooperativa',
@@ -269,11 +272,11 @@ export const QUIZ_BANK: QuizQuestion[] = [
     pregunta: 'Si tenés seguro agrícola y hay sequía, ¿qué pasa?',
     opciones: [
       'Perdés todo igual',
-      'El seguro cubre parte o todas las pérdidas',
+      'El seguro paga lo que diga el contrato',
       'Tenés que pagar más',
     ],
     correcta: 1,
-    explicacion: 'Un seguro agrícola cubre las pérdidas que diga su contrato. Es protección, no gasto.',
+    explicacion: 'Cada seguro cubre solo lo que dice su contrato. Pagás un poco con regularidad para que un golpe grande no te hunda. Preguntá siempre qué no cubre.',
   },
   {
     conceptoId: 'liquidez',
@@ -295,18 +298,18 @@ export const QUIZ_BANK: QuizQuestion[] = [
       'El banco te perdona la deuda',
     ],
     correcta: 1,
-    explicacion: 'La morosidad daña tu historial crediticio por años. Es preferible renegociar antes de dejar de pagar.',
+    explicacion: 'Atrasarte trae cobros extra y daña tu historial de crédito. Si ves que no vas a poder pagar, hablá con el banco antes de atrasarte.',
   },
   {
     conceptoId: 'inflacion',
-    pregunta: '¿Cómo te protege el ahorro contra la inflación?',
+    pregunta: '¿Qué ayuda a que tu ahorro no pierda tanto valor cuando suben los precios?',
     opciones: [
-      'Si lo guardás bajo el colchón, sí',
-      'Si lo ponés a interés en cuenta de ahorro, sí',
-      'No te protege nunca',
+      'Guardarlo bajo el colchón',
+      'Tenerlo en una cuenta que pague interés',
+      'Gastarlo todo cuanto antes',
     ],
     correcta: 1,
-    explicacion: 'Una cuenta de ahorro con interés ayuda a que tu plata no pierda valor frente a la inflación.',
+    explicacion: 'El interés compensa una parte de lo que suben los precios. Compará: si el interés es menor que la inflación, tu dinero igual pierde un poco de valor.',
   },
   {
     conceptoId: 'hipoteca',
@@ -317,9 +320,14 @@ export const QUIZ_BANK: QuizQuestion[] = [
       'Pagar más impuestos',
     ],
     correcta: 1,
-    explicacion: 'Al hipotecar entregás temporalmente el título como garantía. Si pagás, recuperás la propiedad.',
+    explicacion: 'La propiedad sigue siendo tuya y queda como garantía. Si pagás todo, se libera; si no pagás, la podés perder.',
   },
 ]
+
+/** Las opciones en otro orden: en el banco la correcta casi siempre es la segunda. */
+export function shuffledOptions(quiz: QuizQuestion, seed: number): Array<{ text: string; correct: boolean }> {
+  return seededShuffle(quiz.opciones.map((text, i) => ({ text, correct: i === quiz.correcta })), seed)
+}
 
 // Pick a random question, optionally biased to a specific concept set
 export function randomQuiz(filter?: (q: QuizQuestion) => boolean): QuizQuestion {

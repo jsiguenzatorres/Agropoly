@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { GLOSARIO, type QuizQuestion } from '../../lib/glosario'
+import { GLOSARIO, shuffledOptions, type QuizQuestion } from '../../lib/glosario'
 import { bumpQuizCorrect } from '../../lib/achievements'
+import { trackAnonymous } from '../../lib/analytics'
 import { dispatchUnlock } from '../../store/achievementToastStore'
 
 interface Props {
@@ -12,16 +13,19 @@ interface Props {
 export function QuizModal({ quiz, onClose }: Props) {
   const [picked, setPicked]   = useState<number | null>(null)
   const [revealed, setReveal] = useState(false)
+  const [options] = useState(() => shuffledOptions(quiz, Math.floor(Math.random() * 2 ** 32)))
   const concepto = GLOSARIO[quiz.conceptoId]
 
   const handlePick = (i: number) => {
     if (revealed) return
     setPicked(i)
     setReveal(true)
-    if (i === quiz.correcta) dispatchUnlock(bumpQuizCorrect())
+    if (!options[i]?.correct) return
+    dispatchUnlock(bumpQuizCorrect())
+    trackAnonymous('concept_learned', { id: quiz.conceptoId })
   }
 
-  const correct = picked === quiz.correcta
+  const correct = picked !== null && !!options[picked]?.correct
 
   return (
     <motion.div
@@ -67,8 +71,8 @@ export function QuizModal({ quiz, onClose }: Props) {
         </p>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          {quiz.opciones.map((opt, i) => {
-            const isCorrect = i === quiz.correcta
+          {options.map((opt, i) => {
+            const isCorrect = opt.correct
             const isPicked  = i === picked
             let bg = 'rgba(255,255,255,0.05)'
             let border = 'rgba(255,255,255,0.1)'
@@ -100,7 +104,7 @@ export function QuizModal({ quiz, onClose }: Props) {
                 }}>
                   {String.fromCharCode(65 + i)}
                 </span>
-                <span style={{ flex: 1 }}>{opt}</span>
+                <span style={{ flex: 1 }}>{opt.text}</span>
                 {revealed && isCorrect && <span style={{ color: '#4CAF70' }}>✓</span>}
                 {revealed && isPicked && !isCorrect && <span style={{ color: '#C0392B' }}>✗</span>}
               </button>

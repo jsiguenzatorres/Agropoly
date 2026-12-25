@@ -100,8 +100,8 @@ describe('manifiesto', () => {
     const m = manifestOf(['maicita-turno'])
     expect(voiceUrlFor(m, 'maicita', 'Texto que no está en el guion')).toBeNull()
     expect(voiceUrlFor(m, 'don_fomento', '¡Tu turno! ¡Lanzá los dados con todo!')).toBeNull()
-    expect(voiceUrlFor(m, 'maicita', '¡Comprá esa propiedad! ¡Va a rendir un montón!')).toBeNull()   // en guion pero sin archivo
-    expect(lineFor('maicita', '¡Comprá esa propiedad! ¡Va a rendir un montón!')?.id).toBe('maicita-compra')
+    expect(voiceUrlFor(m, 'maicita', '¡Mirá esa propiedad! Si te alcanza, puede rendir.')).toBeNull()   // en guion pero sin archivo
+    expect(lineFor('maicita', '¡Mirá esa propiedad! Si te alcanza, puede rendir.')?.id).toBe('maicita-compra')
   })
   it('lista las URL a precargar', () => {
     expect(allVoiceUrls(manifestOf(['maicita-turno', 'maicita-compra']))).toHaveLength(2)

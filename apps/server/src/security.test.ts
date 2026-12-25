@@ -92,6 +92,26 @@ describe('estadísticas', () => {
     expect(() => analyticsSummary(0, Date.now() + 1000)).not.toThrow()
   })
 
+  it('lo aprendido llega sin nombre y se ve sumado', async () => {
+    const learn = (type: string, payload: unknown) => ({ ts: Date.now(), type, payload })
+    const res = await post(analytics, '/', { events: [
+      learn('learning_report', { mode: 'solo', games: 1, bills: 4, forcedBills: 1, buys: 5, tightBuys: 2 }),
+      learn('learning_check', { score: 4, before: 2, trained: true, right: ['ahorrar', 'planear', 'credito', 'proteger'], rightBefore: ['ahorrar', 'preguntar'] }),
+      // Sin las preguntas del inicio cuenta como capacitada, pero no entra en la comparación
+      learn('learning_check', { score: 5, before: null, trained: true, right: ['ahorrar'], rightBefore: [] }),
+      learn('learning_commitment', { habit: 'ahorrar' }),
+    ] })
+    expect(await res.json()).toEqual({ ok: true, count: 4 })
+    expect(analyticsSummary(0, Date.now() + 1000).learning).toEqual({
+      reports: 1, bills: 4, forcedBills: 1, buys: 5, tightBuys: 2,
+      trained: 2, paired: 1, avgBefore: 2, avgAfter: 4,
+      byHabit: expect.arrayContaining([
+        { habit: 'ahorrar', before: 1, after: 1 }, { habit: 'preguntar', before: 1, after: 0 }, { habit: 'planear', before: 0, after: 1 },
+      ]),
+      commitments: [{ habit: 'ahorrar', count: 1 }],
+    })
+  })
+
   it('borra lo viejo y lo que sobra', () => {
     pruneData({ maxEvents: 1, maxSoloSessions: 0 })
     expect((db.prepare('SELECT COUNT(*) AS n FROM analytics_events').get() as { n: number }).n).toBe(1)

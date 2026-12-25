@@ -31,4 +31,4 @@ import '../src/index.css'
 - `AchievementToast.stories.tsx` — 4 sample achievement unlock toasts
 - `QuizModal.stories.tsx` — 3 educational quiz examples
 
-Add more stories for: GameHUD (multi/solo/spectator), VictoryScreen, RulesModal, TutorialModal, EduTipOverlay, TradeModal, ChatPanel.
+Add more stories for: GameHUD (multi/solo/spectator), VictoryScreen, RulesModal, TutorialModal, CoachCard, TradeModal, ChatPanel.
