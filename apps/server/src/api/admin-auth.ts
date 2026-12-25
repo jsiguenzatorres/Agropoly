@@ -5,6 +5,7 @@
 import type { Context, MiddlewareHandler } from 'hono'
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
+import { clientIp, isLoopback } from '../lib/client-ip'
 
 // Sin contraseña fija en el código (el repositorio es público). Si no viene por variable de
 // entorno: en la red interna se genera una temporal y se muestra en la ventana; en el VPS
@@ -28,6 +29,16 @@ const sessions = new Map<string, number>()  // token → expiresAt
 
 export const panelEnabled = (): boolean => ADMIN_PASSWORD !== ''
 
+// Directo por HTTPS, o detrás de Nginx
+const isEncrypted = (c: Context): boolean =>
+  c.req.header('x-forwarded-proto') === 'https' || c.req.url.startsWith('https:')
+
+/**
+ * En la red interna sin certificado, la contraseña y la cookie viajarían a la vista de cualquiera
+ * en la red: el panel solo se abre desde la misma computadora del servidor.
+ */
+export const canSignIn = (c: Context): boolean => isEncrypted(c) || isLoopback(clientIp(c))
+
 export function checkPassword(password: string): boolean {
   return panelEnabled() && timingSafeEqual(digest(password), digest(ADMIN_PASSWORD))
 }
@@ -38,9 +49,8 @@ export function startSession(c: Context): void {
   setCookie(c, COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: 'Lax',
-    // Por HTTPS (directo o detrás de Nginx) la cookie es segura; en la red interna por HTTP
-    // no puede serlo o el navegador la descarta y nadie podría entrar
-    secure:   c.req.header('x-forwarded-proto') === 'https' || c.req.url.startsWith('https:'),
+    // Por HTTP (solo desde la misma computadora) no puede ser segura o el navegador la descarta
+    secure:   isEncrypted(c),
     maxAge:   SESSION_MS / 1000,
     path:     '/',
   })

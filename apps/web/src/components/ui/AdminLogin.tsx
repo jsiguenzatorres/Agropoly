@@ -14,6 +14,21 @@ export function AdminLogin({ intro, onSuccess }: { intro: string; onSuccess: () 
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
+  // Por HTTP desde otra computadora la contraseña viajaría a la vista: ni siquiera se pide.
+  // El navegador llama "contexto seguro" a HTTPS y a localhost, la misma regla del servidor.
+  if (!window.isSecureContext) {
+    return (
+      <div className="max-w-sm mx-auto glass-card p-6 mt-12 text-bfa-cream/80 text-sm flex flex-col gap-3" role="status">
+        <p className="font-bold text-bfa-gold-500">🔒 Desde esta dirección no se puede ingresar</p>
+        <p>La contraseña viajaría por la red sin cifrar. Hay dos formas de abrir el panel:</p>
+        <ul className="list-disc pl-5 flex flex-col gap-1">
+          <li>En la computadora que tiene el juego, con la dirección que empieza con <strong>localhost</strong>.</li>
+          <li>Desde cualquier otra, cuando el área de TI instale un certificado.</li>
+        </ul>
+      </div>
+    )
+  }
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     setBusy(true)

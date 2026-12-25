@@ -18,7 +18,7 @@ import rooms from './api/rooms'
 import { GameRoom } from './rooms/GameRoom'
 import { pickRoomToClose } from './rooms/room-logic'
 import { guardMatchmaking, isAllowedOrigin } from './lib/http-guards'
-import { pickIp } from './lib/client-ip'
+import { isLoopback, pickIp } from './lib/client-ip'
 import { createFlood, isSaneMessage } from './lib/message-guard'
 import { createQuietLog } from './lib/quiet-log'
 
@@ -102,9 +102,23 @@ describe('estadísticas', () => {
 })
 
 describe('ingreso al panel', () => {
+  const login = (password: string, headers: Record<string, string> = { 'x-forwarded-proto': 'https' }) =>
+    historias.request('/admin/login', { method: 'POST', headers: { ...json, ...headers }, body: JSON.stringify({ password }) })
+
+  it('sin cifrar solo se entra desde la misma computadora, aunque la contraseña sea correcta', async () => {
+    const res = await login('clave-de-prueba', {})
+    expect(res.status).toBe(403)
+    expect(res.headers.get('set-cookie')).toBeNull()
+    expect(['127.0.0.1', '::1', '::ffff:127.0.0.1'].every(isLoopback)).toBe(true)
+    expect(['192.168.1.20', '::ffff:192.168.1.20', '10.0.0.127', 'desconocida'].some(isLoopback)).toBe(false)
+    const ok = await login('clave-de-prueba')
+    expect(ok.status).toBe(200)
+    expect(ok.headers.get('set-cookie')).toContain('Secure')
+  })
+
   it('tras 8 fallos bloquea, incluso con la contraseña correcta', async () => {
-    for (let i = 0; i < 8; i++) expect((await post(historias, '/admin/login', { password: 'no' })).status).toBe(401)
-    expect((await post(historias, '/admin/login', { password: 'clave-de-prueba' })).status).toBe(429)
+    for (let i = 0; i < 8; i++) expect((await login('no')).status).toBe(401)
+    expect((await login('clave-de-prueba')).status).toBe(429)
   }, 15_000)
 
   it('X-Real-IP solo se cree si viene del Nginx local', () => {
