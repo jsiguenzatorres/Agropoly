@@ -30,7 +30,7 @@ Para actualizar: volver a armar el paquete y reemplazar la carpeta, conservando 
 
 ## B. Web en el VPS
 
-Dirección: `https://agropoly.ianovatechsystems.com`. Mismo patrón que las otras apps: código en la carpeta del usuario `deploy`, proceso en PM2, Nginx como intermediario y certificado con Certbot. Los archivos están en `deploy/`.
+**Publicado el 2026-12-24** en `https://agropoly.ianovatechsystems.com` y probado allí: partida sola, sala en línea, certificado, instalable como app y el límite de Nginx al ingreso del panel. Mismo patrón que las otras apps: código en la carpeta del usuario `deploy`, proceso en PM2, Nginx como intermediario y certificado con Certbot. Los archivos están en `deploy/`.
 
 Revisado en el VPS (2026-12-24, solo lectura): Ubuntu 24.04, Node 22, PM2 y Certbot instalados, espacio y memoria de sobra, puerto **3040** libre (el 3010 está ocupado) y cortafuegos que solo deja pasar 22, 80 y 443.
 
@@ -55,10 +55,9 @@ Revisado en el VPS (2026-12-24, solo lectura): Ubuntu 24.04, Node 22, PM2 y Cert
 
 | # | Tarea | Escenario | Quién / modelo |
 |---|---|---|---|
-| 1 | Confirmar con TI qué equipo lo tendrá, su sistema operativo y si permiten `node.exe` y el puerto. | A | BFA |
-| 2 | Que arranque solo al encender el equipo, sin ventana abierta (servicio de Windows). | A | Sonnet |
-| 3 | Crear el registro DNS `agropoly`. | B | Juan |
-| 4 | Subir a GitHub y publicar en el VPS con los pasos de arriba. | B | Sonnet |
-| 5 | Probar en el servidor los límites por IP de Nginx y revisar la seguridad de los puntos públicos. | B | Opus |
-| 6 | Respaldo programado de la base de datos. | A y B | Haiku |
-| 7 | Permiso del BFA para mostrar su logo y diseños en público. | B | BFA |
+| 1 | Definir `ADMIN_PASSWORD` en `apps/server/.env` del VPS y reiniciar (`pm2 restart agropoly`). Mientras tanto hay una contraseña temporal distinta en cada arranque. | B | Juan |
+| 2 | Confirmar con TI qué equipo lo tendrá, su sistema operativo y si permiten `node.exe` y el puerto. | A | BFA |
+| 3 | Que arranque solo al encender el equipo, sin ventana abierta (servicio de Windows). | A | Sonnet |
+| 4 | Revisar la seguridad de los puntos públicos (partidas, analítica, salas) ya publicados. | B | Opus |
+| 5 | Respaldo programado de la base de datos. | A y B | Haiku |
+| 6 | Permiso del BFA para mostrar su logo y diseños en público. | B | BFA |
