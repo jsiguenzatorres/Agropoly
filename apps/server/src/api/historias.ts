@@ -3,7 +3,7 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { getAllHistorias, getHistoria, updateHistoria } from '../db'
-import { checkPassword, panelEnabled, startSession, endSession, isAdmin } from './admin-auth'
+import { canSignIn, checkPassword, panelEnabled, startSession, endSession, isAdmin } from './admin-auth'
 import { createLimiter } from '../lib/rate-limit'
 import { clientIp } from '../lib/client-ip'
 
@@ -41,6 +41,7 @@ app.post('/admin/login', async c => {
   const parsed = loginSchema.safeParse(body)
   if (!parsed.success) return c.json({ error: 'password required' }, 400)
   if (!panelEnabled()) return c.json({ error: 'panel disabled' }, 503)
+  if (!canSignIn(c)) return c.json({ error: 'encryption required' }, 403)
   // La revisión va después del último await: así no la esquivan muchos intentos simultáneos
   const ip = clientIp(c)
   if (failuresByIp.blocked(ip) || failures.blocked('*')) return c.json({ error: 'too many attempts' }, 429)

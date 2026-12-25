@@ -2,10 +2,10 @@
 // se copia a una computadora o servidor Windows y se abre con doble clic en iniciar.bat.
 // No hay que instalar Node ni nada más. Uso: npm run paquete:intranet
 //
-// Volver a correrlo actualiza el programa y no toca datos/ ni configuracion.txt.
+// Volver a correrlo actualiza el programa. No toca datos/, ni configuracion.txt si tiene ajustes.
 
 import { execSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -55,38 +55,44 @@ cpSync(join(root, 'apps/web/dist'), join(out, 'web'), { recursive: true })
 cpSync(process.execPath, join(out, basename(process.execPath)))
 
 const text = lines => lines.join('\r\n') + '\r\n'
-writeFileSync(join(out, 'iniciar.bat'), text([
-  '@echo off',
-  'cd /d "%~dp0"',
-  'set NODE_ENV=production',
-  'set WEB_DIST=web',
-  'set DB_PATH=datos\\agropoly.db',
-  ':arrancar',
-  '"%~dp0node.exe" --env-file=configuracion.txt app\\server.cjs',
-  'echo.',
-  'echo El juego se detuvo. Se vuelve a arrancar en 5 segundos. Para apagarlo, cerra esta ventana.',
-  'timeout /t 5 /nobreak >nul',
-  'goto arrancar',
-]))
-if (!existsSync(join(out, 'configuracion.txt'))) {
-  writeFileSync(join(out, 'configuracion.txt'), text([
-    '# Contraseña del panel de datos y del editor de historias (/admin/historias).',
-    '# Sin definirla, se genera una distinta en cada arranque y se muestra en la ventana.',
-    '# Quitá el # y escribí la tuya (16 caracteres o más, distinta de la de la web pública):',
-    '# ADMIN_PASSWORD=',
-    '',
-    '# Con un certificado del área de TI el juego se atiende por HTTPS y la contraseña viaja cifrada.',
-    '# Copiá los dos archivos a esta carpeta y quitá los #:',
-    '# TLS_CERT=certificado.pem',
-    '# TLS_KEY=clave.pem',
-    '',
-    '# Puerto en el que atiende el juego:',
-    'PORT=2567',
-  ]))
+// Windows necesita fin de línea CRLF en los .bat, los haya guardado Git como los haya guardado
+for (const name of ['iniciar.bat', 'arranque-automatico.bat']) {
+  writeFileSync(join(out, name), text(readFileSync(join(root, 'deploy/intranet', name), 'utf8').trimEnd().split(/\r?\n/)))
 }
+const CONFIG = text([
+  '# Contraseña del panel de datos y del editor de historias (/admin/historias).',
+  '# Sin definirla, se genera una distinta en cada arranque y se muestra en la ventana.',
+  '# Quitá el # y escribí la tuya (16 caracteres o más, distinta de la de la web pública):',
+  '# ADMIN_PASSWORD=',
+  '',
+  '# Certificado del área de TI para el nombre de esta computadora. Con él, el juego se atiende por',
+  '# https:// y el panel se puede abrir desde otras computadoras. Copiá el archivo a esta carpeta y',
+  '# quitá los # de UNA de las dos opciones:',
+  '# TLS_PFX=certificado.pfx',
+  '# TLS_PFX_PASSWORD=',
+  '#',
+  '# TLS_CERT=certificado.pem',
+  '# TLS_KEY=clave.pem',
+  '',
+  '# Puerto en el que atiende el juego:',
+  'PORT=2567',
+])
+// Si nadie la tocó se renueva; si ya tiene ajustes se respeta y la nueva queda al lado como ejemplo
+const configPath = join(out, 'configuracion.txt')
+const settings = existsSync(configPath)
+  ? readFileSync(configPath, 'utf8').split(/\r?\n/).filter(l => l.trim() && !l.startsWith('#') && l.trim() !== 'PORT=2567')
+  : []
+rmSync(join(out, 'configuracion.ejemplo.txt'), { force: true })
+writeFileSync(settings.length ? join(out, 'configuracion.ejemplo.txt') : configPath, CONFIG)
+
+const git = args => execSync(`git ${args}`, { cwd: root, encoding: 'utf8' }).trim()
+const version = `${git('log -1 --format=%cs')} (${git('rev-parse --short HEAD')}${git('status --porcelain -uno') ? ', con cambios sin subir' : ''})`
+
 writeFileSync(join(out, 'LEEME.txt'), '﻿' + text([
   'AGROPOLY BFA - instalación en la red interna',
+  `Versión: ${version}`,
   '',
+  'INSTALAR',
   '1. Copiar esta carpeta completa a una computadora o servidor con Windows de 64 bits.',
   '2. Abrir configuracion.txt y definir la contraseña del panel.',
   '3. Doble clic en iniciar.bat. La ventana debe quedar abierta: si se cierra, el juego se detiene.',
@@ -97,9 +103,29 @@ writeFileSync(join(out, 'LEEME.txt'), '﻿' + text([
   'Para que puedan entrar, el área de TI debe permitir el puerto 2567 en el firewall de la',
   'computadora que tiene el juego.',
   '',
-  'Recomendado: pedir a TI un certificado para el nombre de esa computadora y ponerlo en',
-  'configuracion.txt. Sin él, la contraseña del panel viaja sin cifrar por la red.',
+  'QUE ARRANQUE SOLO AL ENCENDER LA COMPUTADORA (opcional)',
+  '1. Cerrar la ventana de iniciar.bat, si está abierta.',
+  '2. Clic derecho en arranque-automatico.bat, "Ejecutar como administrador" y elegir 1.',
+  'El juego queda funcionando sin ventana, aunque nadie inicie sesión. La carpeta debe estar en el',
+  'disco de esa computadora, no en una unidad de red, y no hay que moverla después. Si algo falla,',
+  'el motivo queda en datos\\registro.txt. Para deshacerlo, el mismo archivo y elegir 2.',
+  'Con este modo hay que definir la contraseña en configuracion.txt; sin ella el panel queda apagado.',
   '',
-  'Los datos (partidas, marcador e historias) quedan en la carpeta datos. Respaldarla es copiarla.',
+  'PANEL DE DATOS Y EDITOR DE HISTORIAS',
+  'Sin certificado se abren solo en la computadora que tiene el juego, con http://localhost:2567,',
+  'para que la contraseña no viaje sin cifrar por la red. Jugar funciona desde cualquiera.',
+  'Para abrirlos desde otras, pedir a TI un certificado para el nombre de esa computadora (sirve un',
+  'archivo .pfx) y ponerlo en configuracion.txt. La dirección pasa a empezar con https://.',
+  '',
+  'ACTUALIZAR A UNA VERSIÓN NUEVA',
+  '1. Cerrar la ventana de iniciar.bat o, si arranca solo, abrir arranque-automatico.bat y elegir 2.',
+  '2. Guardar una copia de la carpeta datos y de configuracion.txt.',
+  '3. Borrar las carpetas app y web, y copiar encima el contenido de la carpeta nueva, sin',
+  '   reemplazar configuracion.txt.',
+  '4. Abrir iniciar.bat, o activar otra vez el arranque automático. En las otras computadoras, recargar la página.',
+  '',
+  'RESPALDAR',
+  'Los datos (partidas, marcador e historias) quedan en la carpeta datos. Para respaldarlos: cerrar',
+  'el juego y copiar esa carpeta completa.',
 ]))
 console.log(`\nListo: ${out}`)

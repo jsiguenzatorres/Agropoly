@@ -15,7 +15,7 @@ import historias from './historias'
 
 const json = { 'Content-Type': 'application/json' }
 const login = (password: string) =>
-  historias.request('/admin/login', { method: 'POST', headers: json, body: JSON.stringify({ password }) })
+  historias.request('/admin/login', { method: 'POST', headers: { ...json, 'x-forwarded-proto': 'https' }, body: JSON.stringify({ password }) })
 
 describe('acceso al panel de datos', () => {
   it('sin sesión no entrega ni el resumen ni los eventos', async () => {

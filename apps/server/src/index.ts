@@ -62,10 +62,12 @@ if (mountWeb(app, WEB_DIST)) console.log(`[web] Sirviendo la web desde ${WEB_DIS
 const PORT = Number(process.env.PORT ?? 2567)
 
 // Con certificado (red interna sin Nginx) se atiende por HTTPS y la contraseña viaja cifrada
-const { TLS_CERT, TLS_KEY } = process.env
-const tls = TLS_CERT && TLS_KEY
-  ? { createServer: createHttpsServer, serverOptions: { cert: readFileSync(TLS_CERT), key: readFileSync(TLS_KEY) } }
-  : {}
+// Un solo .pfx (lo habitual en redes Windows) o los dos archivos .pem
+const { TLS_PFX, TLS_PFX_PASSWORD, TLS_CERT, TLS_KEY } = process.env
+const certificate = TLS_PFX
+  ? { pfx: readFileSync(TLS_PFX), passphrase: TLS_PFX_PASSWORD }
+  : TLS_CERT && TLS_KEY ? { cert: readFileSync(TLS_CERT), key: readFileSync(TLS_KEY) } : null
+const tls = certificate ? { createServer: createHttpsServer, serverOptions: certificate } : {}
 
 pruneData()
 setInterval(() => pruneData(), 6 * 3600_000).unref()

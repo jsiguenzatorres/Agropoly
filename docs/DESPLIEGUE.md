@@ -24,11 +24,13 @@ Deja en `dist-intranet/agropoly` una carpeta (unos 105 MB) con su propio `node.e
 
 Lo que TI tiene que permitir: ejecutar `node.exe` en ese equipo y abrir el puerto 2567 en su firewall. En los equipos de los empleados no se toca nada.
 
-**Certificado (recomendado).** Sin él, la contraseña del panel viaja sin cifrar. Si TI entrega uno, se copian los dos archivos a la carpeta y se definen `TLS_CERT` y `TLS_KEY` en `configuracion.txt`; la dirección pasa a ser `https://`. Si el programa se cae, `iniciar.bat` lo vuelve a arrancar.
+**Panel y certificado.** Sin certificado, el panel y el editor de historias solo se abren en la computadora que tiene el juego (`http://localhost:2567`): así la contraseña no viaja sin cifrar por la red. Jugar funciona desde cualquiera. Para abrirlos desde otras, TI entrega un certificado para el nombre de ese equipo: un `.pfx` (`TLS_PFX` y `TLS_PFX_PASSWORD`) o dos `.pem` (`TLS_CERT` y `TLS_KEY`), que se definen en `configuracion.txt`; la dirección pasa a ser `https://`. Si el programa se cae, `iniciar.bat` lo vuelve a arrancar.
+
+**Arranque al encender (opcional).** `arranque-automatico.bat`, abierto como administrador, crea una tarea de Windows que corre `iniciar.bat` sin ventana y sin que nadie inicie sesión. Usa la cuenta «Servicio local», que solo puede leer la carpeta y escribir en `datos/`. El registro queda en `datos/registro.txt`. El mismo archivo la quita.
 
 Por HTTP, sin certificado, no están disponibles: instalar el juego como app, funcionar sin conexión al servidor y los comandos de voz (que además necesitan Internet en el navegador). Compartir por WhatsApp tampoco funciona sin Internet.
 
-Para actualizar: volver a armar el paquete y reemplazar la carpeta, conservando `datos/` y `configuracion.txt`.
+Para actualizar: volver a armar el paquete y seguir los pasos de `LEEME.txt`, que conservan `datos/` y `configuracion.txt`. El mismo archivo dice qué versión es cada copia.
 
 ## B. Web en el VPS
 
@@ -69,7 +71,7 @@ Con las 500 salas ocupadas nadie se queda afuera: se cierra una de la conexión 
 |---|---|---|---|
 | 1 | Confirmar que `ADMIN_PASSWORD` del VPS tenga 16 caracteres o más (sin ella el panel queda desactivado). | B | Juan |
 | 2 | Confirmar con TI qué equipo lo tendrá, su sistema operativo y si permiten `node.exe` y el puerto. Pedirles un certificado para ese equipo. | A | BFA |
-| 3 | Que arranque solo al encender el equipo, sin ventana abierta (servicio de Windows). | A | Sonnet |
+| 3 | Probar `arranque-automatico.bat` y el acceso desde otra computadora en el equipo definitivo. | A | BFA |
 | 4 | Respaldo programado de la base de datos. | A y B | Haiku |
 | 5 | Permiso del BFA para mostrar su logo y diseños en público. | B | BFA |
 | 6 | Antes de conectar voz o educación a un servicio de pago: exigir sesión o cupo en esas rutas, que hoy son públicas. | B | Sonnet |

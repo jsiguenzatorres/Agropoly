@@ -6,9 +6,11 @@ import { getConnInfo } from '@hono/node-server/conninfo'
 
 const LOOPBACK = /^(::1$|127\.|::ffff:127\.)/
 
+export const isLoopback = (ip: string): boolean => LOOPBACK.test(ip)
+
 /** X-Real-IP solo se cree cuando la conexión llega del Nginx de la misma máquina. */
 export function pickIp(remote: string | undefined, realIp: string | undefined): string {
-  if (remote && LOOPBACK.test(remote) && realIp) return realIp
+  if (remote && isLoopback(remote) && realIp) return realIp
   return remote ?? 'desconocida'
 }
 
