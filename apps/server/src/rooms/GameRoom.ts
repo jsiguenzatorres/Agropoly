@@ -1,5 +1,4 @@
 import { Room, Client } from '@colyseus/core'
-import type { IncomingMessage } from 'node:http'
 import {
   BOARD_DATA, STARTING_BALANCE, HOTEL_LEVEL,
   getNetWorth, shuffle, COSECHA_DECK, RIESGO_DECK,
@@ -10,14 +9,13 @@ import {
   GameStateSchema, PlayerState, BoardSpaceState,
 } from '../schema/GameState'
 import { saveSession } from '../db'
-import { requestIp } from '../lib/client-ip'
 import { createFlood, isSaneMessage } from '../lib/message-guard'
 import { quietLog } from '../lib/quiet-log'
 import { readMatch, writeMatch } from './match-adapter'
 import {
   isAllowedReaction, parseChatMode, parseTurnLimit, parseTurnSeconds, RateLimiter, REACTION_COOLDOWN_MS,
   planAutopilot, planTradeResponse, stepKey, deadlineFor, generateRoomCode, rematchReady,
-  parsePlayerName, parseTokenId, parseMoney, MAX_PLAYERS, MAX_SPECTATORS,
+  parsePlayerName, parseTokenId, parseMoney, MAX_PLAYERS, MAX_SPECTATORS, pickRoomToClose, isInPlay,
   RECONNECT_SECONDS, type AutoAction,
 } from './room-logic'
 
@@ -32,6 +30,7 @@ interface CreateOptions {
   turnSeconds?: number
   chatMode?: string
   turnLimit?: number
+  openerIp?: string   // la pone el servidor (index.ts), nunca el navegador
 }
 
 const TICK_MS = 500
@@ -63,20 +62,20 @@ export class GameRoom extends Room<GameStateSchema> {
   private readonly spectators = new Set<string>()
   private lastErrorLog = 0
   private lastActivity = Date.now()
-  private openerIp: string | null = null
+  private openerIp = ''
+  private createdAt = 0
+  private lastUse = 0      // última jugada de una persona, o última vez que entró alguien
+  private moves = 0        // jugadas de personas en esta sala; las del piloto no cuentan
   private readonly flooding = createFlood(MAX_MESSAGES)
   private startedAt = 0
   private persisted = false
 
-  // Código → id de sala (un solo proceso de servidor, como hoy). Se liberan en onDispose.
-  private static activeCodes = new Map<string, string>()
-
-  // Dirección → salas abiertas por ella
-  private static roomsByIp = new Map<string, number>()
+  // Código → sala (un solo proceso de servidor, como hoy). Se liberan en onDispose.
+  private static rooms = new Map<string, GameRoom>()
 
   /** Para unirse con el código dictado. Las salas no se publican en ninguna lista. */
   static roomIdByCode(code: string): string | undefined {
-    return GameRoom.activeCodes.get(code)
+    return GameRoom.rooms.get(code)?.roomId
   }
   private lastStepKey = ''
   private stepSince = 0
@@ -101,7 +100,9 @@ export class GameRoom extends Room<GameStateSchema> {
 
   onCreate(options: CreateOptions | undefined) {
     this.setState(new GameStateSchema())
-    if (GameRoom.activeCodes.size >= MAX_ROOMS) throw new Error('Hay demasiadas salas abiertas. Probá en un momento.')
+    this.openerIp = options?.openerIp ?? ''
+    this.createdAt = this.lastUse = Date.now()
+    this.takeSlot()
     // Sin prototipo: un mensaje llamado "__proto__" o "constructor" no debe encontrar un manejador
     Object.setPrototypeOf(this['onMessageHandlers'], null)
     this.guardMessages()
@@ -112,8 +113,8 @@ export class GameRoom extends Room<GameStateSchema> {
     this.state.chatMode    = parseChatMode(options?.chatMode)
     this.state.turnLimit   = parseTurnLimit(options?.turnLimit)
     let code = generateRoomCode()
-    for (let i = 0; i < 50 && GameRoom.activeCodes.has(code); i++) code = generateRoomCode()
-    GameRoom.activeCodes.set(code, this.roomId)
+    for (let i = 0; i < 50 && GameRoom.rooms.has(code); i++) code = generateRoomCode()
+    GameRoom.rooms.set(code, this)
     this.state.roomCode = code
     void this.setPrivate(true)   // fuera del listado público: se entra con el código o el enlace
 
@@ -205,19 +206,35 @@ export class GameRoom extends Room<GameStateSchema> {
     }
   }
 
-  /** Quien abre la sala ocupa un lugar del cupo de su dirección hasta que la sala se cierra. */
-  onAuth(_client: Client, _options: unknown, request?: IncomingMessage) {
-    if (this.openerIp !== null) return true
-    const ip = requestIp(request)
-    const open = GameRoom.roomsByIp.get(ip) ?? 0
-    if (open >= MAX_ROOMS_PER_IP) throw new Error('Hay demasiadas salas abiertas desde tu conexión.')
-    GameRoom.roomsByIp.set(ip, open + 1)
-    this.openerIp = ip
-    return true
+  /** Cupo por dirección y, con el servidor lleno, lugar a costa de quien más salas acapara. */
+  private takeSlot() {
+    const rooms = [...GameRoom.rooms.values()]
+    if (this.openerIp && rooms.filter(r => r.openerIp === this.openerIp).length >= MAX_ROOMS_PER_IP) {
+      throw new Error('Hay demasiadas salas abiertas desde tu conexión.')
+    }
+    if (rooms.length < MAX_ROOMS) return
+    const slots = rooms.map(room => ({
+      room, ip: room.openerIp, createdAt: room.createdAt, lastUse: room.lastUse, inPlay: room.inPlay(),
+    }))
+    const victim = pickRoomToClose(slots, this.openerIp, this.createdAt)
+    if (!victim) throw new Error('Hay demasiadas salas abiertas. Probá en un momento.')
+    victim.room.shut('para dar lugar a otra')
+  }
+
+  private inPlay(): boolean {
+    return this.state.phase === 'playing' && isInPlay(this.connectedPlayers().length, this.moves, this.lastUse, Date.now())
+  }
+
+  /** Cierra la sala desde el servidor. No es una victoria de nadie: no va al marcador. */
+  private shut(why: string) {
+    this.persisted = true
+    GameRoom.rooms.delete(this.state.roomCode)   // deja el lugar libre ya, sin esperar a onDispose
+    quietLog.log(`[GameRoom] ${this.roomId} cerrada ${why}`)
+    void this.disconnect(CLOSE_NORMAL)
   }
 
   onJoin(client: Client, options: JoinOptions | null) {
-    this.lastActivity = Date.now()
+    this.lastActivity = this.lastUse = Date.now()
     // El cliente usa esta hora para que la cuenta regresiva no dependa de su propio reloj.
     client.send('server_time', Date.now())
     // Spectators may join at any time — they don't enter the players array
@@ -292,13 +309,8 @@ export class GameRoom extends Room<GameStateSchema> {
   }
 
   onDispose() {
-    GameRoom.activeCodes.delete(this.state?.roomCode ?? '')
-    if (this.openerIp !== null) {
-      const open = (GameRoom.roomsByIp.get(this.openerIp) ?? 1) - 1
-      if (open > 0) GameRoom.roomsByIp.set(this.openerIp, open)
-      else GameRoom.roomsByIp.delete(this.openerIp)
-      this.openerIp = null
-    }
+    const code = this.state?.roomCode ?? ''
+    if (GameRoom.rooms.get(code) === this) GameRoom.rooms.delete(code)
     quietLog.log(`[GameRoom] Disposing ${this.roomId}`)
   }
 
@@ -314,9 +326,7 @@ export class GameRoom extends Room<GameStateSchema> {
   /** Latido del servidor. Público para poder probarlo con un reloj simulado. */
   tick(now: number = Date.now()) {
     if (now - this.lastActivity > (this.state.phase === 'playing' ? IDLE_PLAYING_MS : IDLE_MS)) {
-      this.persisted = true   // cerrar por inactividad no es ganar: no va al marcador
-      quietLog.log(`[GameRoom] ${this.roomId} cerrada por inactividad`)
-      void this.disconnect(CLOSE_NORMAL)
+      this.shut('por inactividad')
       return
     }
     if (now - this.lastTimeSync >= 5000) {
@@ -486,13 +496,20 @@ export class GameRoom extends Room<GameStateSchema> {
     if (!canActNow(action, this.state.pending)) return  // toque repetido o fuera de etapa
     const current = this.state.players[this.state.currentPlayerIndex]
     if (!current || current.id !== client.sessionId) return
+    this.countMove()
     fn()
+  }
+
+  private countMove() {
+    this.moves++
+    this.lastUse = Date.now()
   }
 
   private auctionGuard(client: Client, fn: () => void) {
     if (this.state.phase !== 'playing') return
     if (!this.state.hasAuction) return
     if (this.state.auction.currentBidderId !== client.sessionId) return
+    this.countMove()
     fn()
   }
 

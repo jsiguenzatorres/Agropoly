@@ -22,6 +22,7 @@ import roomsRoutes       from './api/rooms'
 import { GameRoom }      from './rooms/GameRoom'
 import { mountWeb }      from './lib/web-app'
 import { securityHeaders, guardMatchmaking } from './lib/http-guards'
+import { requestIp }     from './lib/client-ip'
 import { quietLog }      from './lib/quiet-log'
 import { pruneData }     from './db'
 
@@ -81,5 +82,10 @@ const gameServer = new Server({
 })
 gameServer.define('game_room', GameRoom)
 // La web solo usa estas tres; "join" y "joinOrCreate" meterían a cualquiera en una sala ajena
-matchMaker.controller.exposedMethods = ['create', 'joinById', 'reconnect']
+const { controller } = matchMaker
+controller.exposedMethods = ['create', 'joinById', 'reconnect']
+// Cada sala nace sabiendo desde dónde se abrió; va al final para pisar lo que mande el navegador
+const invoke = controller.invokeMethod
+controller.invokeMethod = (method, roomName, options, auth) =>
+  invoke.call(controller, method, roomName, { ...options, openerIp: requestIp(auth?.request) }, auth)
 guardMatchmaking(httpServer as unknown as HttpServer, MAX_BODY, WEB_URLS)
