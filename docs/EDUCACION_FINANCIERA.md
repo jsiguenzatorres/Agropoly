@@ -1,6 +1,6 @@
 # AGROPOLY BFA — Propuesta de educación financiera
 
-**Estado al 25 de diciembre de 2026:** fases 0 y 1 hechas, sección Aprende hecha y feria de muestra hecha, todo en la rama `feat/educacion-financiera` y **sin publicar**. La fase 2 y el resto de la feria son propuesta. Ninguna regla cambió. Lo que necesita decisión está **al final**.
+**Estado al 25 de diciembre de 2026:** fases 0 y 1 hechas, sección Aprende hecha y feria de muestra hecha, todo en `main` y publicado en la web. **Los textos todavía no los ha validado el BFA** (E42). La fase 2 y el resto de la feria son propuesta. Ninguna regla cambió. Lo que necesita decisión está **al final**.
 
 ## La idea en una frase
 
@@ -307,7 +307,7 @@ Orden recomendado: E42 y E43 antes que E44. Es más barato corregir 7 juegos que
 | F2 | ¿Llevar el modo Finca Familiar al BFA? | **Sí, como modo opcional**, con la tabla de la simulación. Sin él, el juego sigue premiando gastar todo. |
 | F3 | ¿Para quién se escribe primero? | **Jóvenes de 9 a 19 años**, el público oficial. Los adultos usan lo mismo con otros ejemplos. |
 | F4 | ¿Se puede usar el nombre Cuenta Fomentito dentro de las reglas? | Lo decide el BFA; ya aparece en su página de AGROPOLY. |
-| F5 | ¿Publicar Aprende y la feria de muestra? | **Sí, después de que el BFA valide los textos**, porque hablan en su nombre. |
+| F5 | ¿Publicar Aprende y la feria de muestra? | Publicado el 25 de diciembre de 2026. Falta que el BFA valide los textos, porque hablan en su nombre. |
 | F6 | ¿Completar los 18 juegos? | **Después de probar la muestra** con personas reales. |
 | F7 | ¿Se queda el nombre "La Feria de Don Fomento"? | Lo decide el BFA. Conviene no usar nombres, personajes ni dibujos de Nintendo: solo se toma la idea de juegos cortos. |
 
