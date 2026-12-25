@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { useInspectorStore } from '../../store/inspectorStore'
 import { useGameSource } from '../../store/useGameSource'
 import { BOARD_DATA, calcRent, HOTEL_LEVEL } from '@agropoly/game-engine'
+import { ContractCard, isContract } from './ContractCard'
 
 const GROUP_NAMES: Record<number, string> = {
   0: 'Occidente I', 1: 'Occidente II', 2: 'Centro Norte',
@@ -18,7 +19,7 @@ const GROUP_COLOR: Record<number, string> = {
 const SPACE_LABEL: Record<string, string> = {
   go: 'INICIO', jail: 'Emergencia Climática', free: 'Feria del Campo',
   gotojail: 'Ir a Emergencia', tax: 'Impuesto',
-  cosecha: 'Tarjeta Cosecha', riesgo: 'Tarjeta Riesgo',
+  cosecha: 'Cosecha', riesgo: 'Imprevistos',
   station: 'Estación BFA', utility: 'Servicio BFA',
 }
 
@@ -97,9 +98,6 @@ function Panel({ id, game, close }: { id: number; game: ReturnType<typeof useGam
             <button onClick={close} className="text-bfa-cream/40 hover:text-bfa-cream text-xl leading-none px-2">×</button>
           </div>
 
-          {(isProp || baseSpace.type === 'station' || baseSpace.type === 'utility') && (
-            <Field label="Precio base">ƒ{baseSpace.price}</Field>
-          )}
           {baseSpace.type === 'tax' && (
             <Field label="Monto a pagar">ƒ{baseSpace.price}</Field>
           )}
@@ -128,21 +126,10 @@ function Panel({ id, game, close }: { id: number; game: ReturnType<typeof useGam
             </Field>
           )}
 
-          {/* Rent table */}
-          {isProp && (
-            <div className="mt-2">
-              <p className="text-bfa-cream/40 text-[10px] font-mono uppercase tracking-widest mb-2">
-                Tabla de rentas
-              </p>
-              <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-                <RentRow label="Base"             value={baseSpace.rents[0]} active={buildings === 0 && !owner} />
-                <RentRow label="Grupo completo"    value={baseSpace.rents[0] * 2} active={buildings === 0 && owner !== null} />
-                <RentRow label="1 PA"              value={baseSpace.rents[1]} active={buildings === 1} />
-                <RentRow label="2 PA"              value={baseSpace.rents[2]} active={buildings === 2} />
-                <RentRow label="3 PA"              value={baseSpace.rents[3]} active={buildings === 3} />
-                <RentRow label="4 PA"              value={baseSpace.rents[4]} active={buildings === 4} />
-                <RentRow label="Centro BFA"        value={baseSpace.rents[5]} active={buildings >= HOTEL_LEVEL} />
-              </div>
+          {/* Tarjeta de contrato, como la del juego de mesa */}
+          {isContract(liveSpace) && (
+            <div className="self-center">
+              <ContractCard space={liveSpace} width={260} level={isProp ? buildings : undefined} />
             </div>
           )}
 
@@ -160,10 +147,10 @@ function Panel({ id, game, close }: { id: number; game: ReturnType<typeof useGam
             </p>
           )}
 
-          {/* Cosecha / Riesgo */}
+          {/* Cosecha / Imprevistos */}
           {(baseSpace.type === 'cosecha' || baseSpace.type === 'riesgo') && (
             <p className="text-bfa-cream/70 text-xs">
-              Al caer aquí, robás una {baseSpace.type === 'cosecha' ? '🌽 Cosecha' : '⚡ Riesgo'} del mazo.
+              Al caer aquí, robás una tarjeta de {baseSpace.type === 'cosecha' ? '🌽 Cosecha' : '⚡ Imprevistos'}.
             </p>
           )}
         </div>
@@ -178,15 +165,5 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
       <p className="text-bfa-cream/40 text-[10px] font-mono uppercase tracking-widest">{label}</p>
       <p className="text-bfa-cream text-sm">{children}</p>
     </div>
-  )
-}
-function RentRow({ label, value, active }: { label: string; value: number; active: boolean }) {
-  return (
-    <>
-      <span className={active ? 'text-bfa-gold-500 font-bold' : 'text-bfa-cream/60'}>{label}</span>
-      <span className={`text-right font-mono ${active ? 'text-bfa-gold-500 font-bold' : 'text-bfa-cream/60'}`}>
-        ƒ{value}
-      </span>
-    </>
   )
 }

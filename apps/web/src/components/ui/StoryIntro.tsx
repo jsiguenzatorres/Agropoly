@@ -7,11 +7,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import gsap from 'gsap'
 import type { Player } from '@agropoly/game-engine'
-import { mascotForToken } from '../../lib/mascot-dialogues'
+import { mascotForToken, DIALOGUES } from '../../lib/mascot-dialogues'
 import { aspirationFor, TOKEN_NICKNAME } from '../../lib/intro-script'
 import { TokenIcon } from './TokenIcon'
 import { sfx } from '../../lib/sfx'
-import { speak, hasSpanishVoice, stopSpeech } from '../../lib/speech'
+import { speak, hasSpanishVoice } from '../../lib/speech'
+import { speakLine, stopLine } from '../../lib/voice-player'
 import { BillStack } from './BillFomento'
 
 const KEYFRAMES = `
@@ -57,8 +58,8 @@ type Scene =
 // We give it 6s so the narration finishes naturally before the next scene starts
 // (the next scene's speak() would otherwise cancel the previous utterance mid-word).
 const SCENE_DURATION: Record<Scene['kind'], number> = {
-  title:  3500,
-  player: 6000,
+  title:  4800,
+  player: 6500,
   final:  3000,
 }
 
@@ -92,14 +93,14 @@ export function StoryIntro({ players, onDone }: Props) {
   }, [idx, scene, scenes.length, onDone])
 
   const skip = () => {
-    stopSpeech()         // silence narration immediately on skip
+    stopLine()           // silence narration immediately on skip
     setExiting(true)
     setTimeout(onDone, 350)
   }
 
   // Cancel any pending narration when the whole intro unmounts (e.g. component
   // disappears because onDone navigated away)
-  useEffect(() => () => stopSpeech(), [])
+  useEffect(() => () => stopLine(), [])
 
   if (!scene) return null
 
@@ -194,7 +195,8 @@ function AmbientGoldDots() {
 function TitleScene() {
   const rootRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    speak('AGROPOLY BFA. El sueño productivo de El Salvador.', { rate: 0.95 })
+    const line = DIALOGUES.intro_title()
+    void speakLine(line.id, line.text, { mascot: line.id })
     try { sfx.win() } catch { /* user gesture needed first */ }
     // GSAP timeline — pro easing + coordinated reveal
     const ctx = gsap.context(() => {
@@ -268,10 +270,10 @@ function PlayerScene({ scene }: { scene: Extract<Scene, { kind: 'player' }> }) {
   useEffect(() => {
     // Narrate: "<Player>, La Mazorca. Crédito BFA: ƒ1500"
     const text = `${player.name}, ${TOKEN_NICKNAME[player.tokenId]}. Crédito BFA: ${player.balance} fomentos.`
-    speak(text, { rate: 1.0 })
+    speak(text, { mascot })
     // Coin/win SFX when the bill arrives (~1.5s in)
     setTimeout(() => { try { sfx.passGo() } catch { /* user gesture */ } }, 1400)
-  }, [player.name, player.tokenId, player.balance])
+  }, [player.name, player.tokenId, player.balance, mascot])
 
   return (
     <div style={{
@@ -328,7 +330,7 @@ function PlayerScene({ scene }: { scene: Extract<Scene, { kind: 'player' }> }) {
         opacity: 0,
         pointerEvents: 'none',
       } as React.CSSProperties}>
-        💵
+        💰
       </div>
 
       {/* Credit amount + bill stack */}
@@ -354,6 +356,7 @@ function PlayerScene({ scene }: { scene: Extract<Scene, { kind: 'player' }> }) {
         }}>
           ƒ{player.balance.toLocaleString()}
         </p>
+        <p style={{ color: 'rgba(245,232,200,0.75)', fontSize: '12px', margin: 0 }}>Dinero Fomento</p>
         <BillStack amount={player.balance} size="sm" maxBills={4} />
       </div>
 
@@ -382,7 +385,8 @@ function PlayerScene({ scene }: { scene: Extract<Scene, { kind: 'player' }> }) {
 function FinalScene() {
   const rootRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    speak('¡Que comience la partida!', { rate: 1.0, pitch: 1.15 })
+    const line = DIALOGUES.intro_start()
+    void speakLine(line.id, line.text, { mascot: line.id })
     try { sfx.win() } catch { /* user gesture */ }
     const ctx = gsap.context(() => {
       const tl = gsap.timeline({ defaults: { ease: 'power3.out' } })

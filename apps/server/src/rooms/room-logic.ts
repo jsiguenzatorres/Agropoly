@@ -43,6 +43,14 @@ export function parseTurnSeconds(v: unknown): number {
   return Math.min(MAX_TURN_SECONDS, Math.max(MIN_TURN_SECONDS, Math.round(v)))
 }
 
+const MAX_TURN_LIMIT = 100
+
+/** Turnos por jugador; 0 (o cualquier cosa rara) = sin límite. */
+export function parseTurnLimit(v: unknown): number {
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < 1) return 0
+  return Math.min(MAX_TURN_LIMIT, Math.floor(v))
+}
+
 /** Espera antes de que el piloto actúe por un ausente, para que los demás vean qué pasa. */
 export const AUTO_DELAY_MS = 1500
 /** Tiempo máximo para responder un intercambio cuando hay temporizador. */
@@ -51,16 +59,17 @@ export const TRADE_SECONDS = 45
 // ─── Piloto automático seguro (6.1 / 6.2) ────────────────────────────────────
 
 export type AutoAction =
-  | 'roll_dice' | 'skip_buy' | 'confirm_rent' | 'confirm_tax' | 'draw_card'
+  | 'roll_dice' | 'skip_buy' | 'confirm_rent' | 'confirm_tax' | 'confirm_debt' | 'draw_card'
   | 'apply_card' | 'roll_for_jail' | 'end_turn' | 'pass_auction' | 'reject_trade'
 
 /**
- * Acciones que el piloto SÍ puede hacer. Ninguna compra, construye, puja, hipoteca,
- * paga multas voluntarias ni acepta intercambios: solo avanza el turno y cumple lo
- * obligatorio que las reglas imponen (renta, impuesto y efecto de la carta).
+ * Acciones que el piloto SÍ puede hacer. Ninguna compra, construye, puja, paga multas
+ * voluntarias ni acepta intercambios: solo avanza el turno y cumple lo obligatorio que
+ * las reglas imponen (renta, impuesto, deudas y efecto de la carta). Si para un pago
+ * obligatorio no alcanza el efectivo, vende o hipoteca lo necesario antes que dejar quebrar.
  */
 export const SAFE_AUTO_ACTIONS: readonly AutoAction[] = [
-  'roll_dice', 'skip_buy', 'confirm_rent', 'confirm_tax', 'draw_card',
+  'roll_dice', 'skip_buy', 'confirm_rent', 'confirm_tax', 'confirm_debt', 'draw_card',
   'apply_card', 'roll_for_jail', 'end_turn', 'pass_auction', 'reject_trade',
 ]
 
@@ -77,6 +86,7 @@ export function safeAutoAction(pending: string, hasAuction: boolean): AutoAction
     case 'buy':        return 'skip_buy'       // no compra: la propiedad pasa a subasta entre los demás
     case 'pay_rent':   return 'confirm_rent'   // obligatorio
     case 'pay_tax':    return 'confirm_tax'    // obligatorio
+    case 'pay_debt':   return 'confirm_debt'   // obligatorio
     case 'cosecha':
     case 'riesgo':     return 'draw_card'
     case 'apply_card': return 'apply_card'     // el efecto de la carta es obligatorio

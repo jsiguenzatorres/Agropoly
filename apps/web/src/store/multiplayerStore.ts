@@ -3,6 +3,7 @@ import type { Room } from 'colyseus.js'
 import { BOARD_DATA } from '@agropoly/game-engine'
 import type { GameState, Player, BoardSpace, Card } from '@agropoly/game-engine'
 import type { PendingAction, AuctionState } from './gameStore'
+import type { TradeOffer } from '@agropoly/game-engine'
 import { useChatStore } from './chatStore'
 import {
   reconnectRoom, readReconnectToken, saveReconnectToken, clearReconnectToken,
@@ -11,14 +12,7 @@ import {
   shouldReconnect, RECONNECT_INTERVAL_MS, RECONNECT_MAX_ATTEMPTS, type ChatMode,
 } from '../lib/mp-logic'
 
-export interface TradeOffer {
-  fromId: string
-  toId: string
-  giveMoney: number
-  givePropertyId: number  // -1 = none
-  wantMoney: number
-  wantPropertyId: number  // -1 = none
-}
+export type { TradeOffer }
 
 export interface TradeProposal {
   to: string
@@ -49,6 +43,7 @@ interface MultiplayerStore {
   // Bloque 6
   roomCode: string
   turnSeconds: number
+  turnLimit: number             // turnos por jugador; 0 = sin límite
   turnDeadline: number          // ms epoch del servidor; 0 = sin límite
   serverOffset: number          // servidor − cliente (ms), para la cuenta regresiva
   chatMode: ChatMode
@@ -68,6 +63,7 @@ interface MultiplayerStore {
   skipBuy:      () => void
   confirmRent:  () => void
   confirmTax:   () => void
+  confirmDebt:  () => void
   drawCard:     () => void
   applyCard:    () => void
   payJailFine:  () => void
@@ -91,7 +87,7 @@ interface MultiplayerStore {
 }
 
 const EMPTY_BLOCK6 = {
-  roomCode: '', turnSeconds: 0, turnDeadline: 0, chatMode: 'free' as ChatMode,
+  roomCode: '', turnSeconds: 0, turnLimit: 0, turnDeadline: 0, chatMode: 'free' as ChatMode,
   absentIds: [] as string[], rematchVotes: [] as string[], gameNumber: 1,
   reconnecting: false, autopilot: null,
 }
@@ -137,6 +133,8 @@ function projectGame(roomState: any): GameState {
     phase: roomState.phase === 'waiting' ? 'setup' : 'roll',
     currentPlayerIndex: roomState.currentPlayerIndex,
     turnCount: roomState.turnCount,
+    turnLimit: roomState.turnLimit ?? 0,
+    round: roomState.round ?? 1,
     doublesCount: roomState.doublesCount,
     cosechaDeck: [],
     riesgoDeck: [],
@@ -144,6 +142,7 @@ function projectGame(roomState: any): GameState {
     educationalMode: roomState.educationalMode,
     winner: roomState.winnerId || null,
     climate: roomState.climate as GameState['climate'],
+    climateAge: roomState.climateAge ?? 0,
   }
 }
 
@@ -232,6 +231,7 @@ export const useMultiplayerStore = create<MultiplayerStore>((set, get) => ({
         tradeOffer,
         roomCode: s.roomCode ?? '',
         turnSeconds: s.turnSeconds ?? 0,
+        turnLimit: s.turnLimit ?? 0,
         turnDeadline: s.turnDeadline ?? 0,
         chatMode: s.chatMode === 'reactions' ? 'reactions' : 'free',
         absentIds: (s.players as any[]).filter(p => p.connected === false).map(p => p.id as string),
@@ -260,7 +260,7 @@ export const useMultiplayerStore = create<MultiplayerStore>((set, get) => ({
 
     room.onLeave((code: number) => {
       const token = readReconnectToken()
-      if (!spectator && get().phase !== 'waiting' && shouldReconnect(code, intentionalLeave, !!token)) {
+      if (!spectator && shouldReconnect(code, intentionalLeave, !!token)) {
         // Corte (señal, pantalla apagada): se conserva la partida en pantalla y se reintenta.
         set({ reconnecting: true })
         void retryReconnect(++reconnectRun)
@@ -301,6 +301,7 @@ export const useMultiplayerStore = create<MultiplayerStore>((set, get) => ({
   skipBuy()      { get().room?.send('skip_buy') },
   confirmRent()  { get().room?.send('confirm_rent') },
   confirmTax()   { get().room?.send('confirm_tax') },
+  confirmDebt()  { get().room?.send('confirm_debt') },
   drawCard()     { get().room?.send('draw_card') },
   applyCard()    { get().room?.send('apply_card') },
   payJailFine()  { get().room?.send('pay_jail_fine') },

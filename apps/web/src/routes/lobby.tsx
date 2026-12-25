@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { TURN_LIMITS } from '@agropoly/game-engine'
 import { type TokenId } from '../lib/design-tokens'
 import { TokenIcon } from '../components/ui/TokenIcon'
 import { useGameStore, type PlayerSetup } from '../store/gameStore'
@@ -22,7 +23,8 @@ const TOKENS: { id: TokenId; label: string }[] = [
   { id: 'ternera', label: 'La Ternerita' },
 ]
 
-const AI_NAMES = ['Don Fomento', 'Maicita', 'Don Café', 'La Canche', 'La Tormenta']
+// Distintos de los narradores, para que no se confunda quién juega con quién habla
+const AI_NAMES = ['Chepe', 'Lupita', 'Toño', 'Meche', 'Neto']
 const AI_TOKENS: TokenId[] = ['cafe', 'vaca', 'tractor', 'milpa', 'pez', 'verduras', 'cerdo', 'ternero', 'ternera']
 
 type Mode = 'solo' | 'multi'
@@ -42,6 +44,7 @@ export function Component() {
   const [eduMode, setEduMode] = useState(false)
   const [roomCode, setRoomCode] = useState(codeFromUrl)
   const [turnSeconds, setTurnSeconds] = useState(0)
+  const [turnLimit, setTurnLimit] = useState(0)
   const [chatMode, setChatMode] = useState<ChatMode>('free')
   const [resuming, setResuming] = useState(() => !!readReconnectToken())
   const [connecting, setConnecting] = useState(false)
@@ -54,7 +57,9 @@ export function Component() {
     let alive = true
     resumeMp().then(ok => {
       if (!alive) return
-      if (ok) navigate('/game?mode=multi', { replace: true })
+      // La sala decide: se queda en espera o pasa sola a la partida
+      const roomId = useMultiplayerStore.getState().room?.roomId
+      if (ok && roomId) navigate(`/room/${roomId}`, { replace: true })
       else setResuming(false)
     })
     return () => { alive = false }
@@ -83,7 +88,7 @@ export function Component() {
         difficulty: difficulties[i % difficulties.length],
       }
     })
-    initGame([humanSetup, ...aiSetups], eduMode)
+    initGame([humanSetup, ...aiSetups], eduMode, turnLimit)
     navigate('/game')
   }
 
@@ -91,7 +96,7 @@ export function Component() {
     setError(null); setConnecting(true)
     try {
       const room = await createRoom({
-        name: name.trim(), tokenId: token, educationalMode: eduMode, turnSeconds, chatMode,
+        name: name.trim(), tokenId: token, educationalMode: eduMode, turnSeconds, chatMode, turnLimit,
       })
       setMpRoom(room)
       navigate(`/room/${room.roomId}`)
@@ -216,6 +221,28 @@ export function Component() {
           </div>
           <span className="text-sm text-bfa-cream/70">Modo Educativo BFA</span>
         </button>
+
+        {/* Límite de turnos (opcional) */}
+        <div className="flex flex-col gap-1.5">
+          <label className="text-xs font-mono tracking-widest text-bfa-cream/50 uppercase">Límite de turnos</label>
+          <div className="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="Límite de turnos">
+            {[0, ...TURN_LIMITS].map(n => (
+              <button
+                key={n} type="button" role="radio" aria-checked={turnLimit === n}
+                onClick={() => setTurnLimit(n)}
+                className={`py-1.5 rounded-lg text-[11px] font-mono border transition-all ${
+                  turnLimit === n ? 'border-bfa-green-500 bg-bfa-green-500/10 text-bfa-cream'
+                                  : 'border-white/10 text-bfa-cream/50'
+                }`}
+              >{n === 0 ? 'Sin límite' : n}</button>
+            ))}
+          </div>
+          <p className="text-[10px] text-bfa-cream/35">
+            {turnLimit === 0
+              ? 'Se juega hasta llegar a ƒ5,000 de patrimonio o quedar en pie.'
+              : `Cada jugador juega ${turnLimit} turnos; al terminar gana quien tenga más patrimonio.`}
+          </p>
+        </div>
 
         {mode === 'multi' && (
           <div className="flex flex-col gap-3 rounded-xl bg-white/5 border border-white/10 p-3">

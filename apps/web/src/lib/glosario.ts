@@ -14,14 +14,14 @@ export const GLOSARIO: Record<string, ConceptoFinanciero> = {
     termino: 'Crédito',
     definicion: 'Dinero prestado que se devuelve con interés en un plazo acordado.',
     analogia: 'Como cuando el pulpero te fía hasta el día de pago, pero con un trato escrito.',
-    productoBFA: 'Crédito BFA Agrícola desde 4% anual',
+    productoBFA: 'Crédito BFA Agrícola',
   },
   interes: {
     id: 'interes',
     termino: 'Tasa de interés',
     definicion: 'Costo del dinero prestado, expresado en porcentaje anual.',
     analogia: 'Es lo que cobrás de "alquiler" por dejarle tu plata a alguien.',
-    productoBFA: 'BFA tiene tasas preferenciales para productores.',
+    productoBFA: 'Preguntá en el BFA la tasa de cada crédito.',
   },
   capital: {
     id: 'capital',
@@ -52,7 +52,7 @@ export const GLOSARIO: Record<string, ConceptoFinanciero> = {
     termino: 'Ahorro',
     definicion: 'Dinero que no se gasta hoy para usarlo mañana.',
     analogia: 'Como guardar maíz en el silo para el tiempo de hambre.',
-    productoBFA: 'Cuenta de Ahorro Rural BFA sin comisión',
+    productoBFA: 'Cuenta de Ahorro BFA',
   },
   hipoteca: {
     id: 'hipoteca',
@@ -119,14 +119,14 @@ export const GLOSARIO: Record<string, ConceptoFinanciero> = {
     termino: 'Cooperativa',
     definicion: 'Asociación de personas que se unen para producir o vender en conjunto.',
     analogia: 'Cuando los cafetaleros se juntan para vender, sacan mejor precio que cada uno por su lado.',
-    productoBFA: 'BFA financia cooperativas con líneas especiales',
+    productoBFA: 'BFA financia cooperativas',
   },
   seguro: {
     id: 'seguro',
     termino: 'Seguro agrícola',
     definicion: 'Pago periódico que cubre pérdidas por eventos climáticos o plagas.',
     analogia: 'Como pagar la cuota del comité de emergencias antes de la sequía.',
-    productoBFA: 'Seguro Agrícola BFA contra sequía y plagas',
+    productoBFA: 'Seguro Agrícola BFA',
   },
   impuesto: {
     id: 'impuesto',
@@ -261,7 +261,7 @@ export const QUIZ_BANK: QuizQuestion[] = [
       'Trabajar más solo',
     ],
     correcta: 0,
-    explicacion: 'Las cooperativas suman volumen, negocian mejores precios y acceden a créditos preferenciales del BFA.',
+    explicacion: 'Las cooperativas suman volumen, negocian mejores precios y pueden pedir crédito juntas.',
   },
   // Riesgo (negativos — qué hacer ante problemas)
   {
@@ -273,7 +273,7 @@ export const QUIZ_BANK: QuizQuestion[] = [
       'Tenés que pagar más',
     ],
     correcta: 1,
-    explicacion: 'El Seguro Agrícola BFA cubre pérdidas por sequía, plagas y eventos climáticos. Es protección, no gasto.',
+    explicacion: 'Un seguro agrícola cubre las pérdidas que diga su contrato. Es protección, no gasto.',
   },
   {
     conceptoId: 'liquidez',
@@ -306,7 +306,7 @@ export const QUIZ_BANK: QuizQuestion[] = [
       'No te protege nunca',
     ],
     correcta: 1,
-    explicacion: 'Una cuenta de ahorro con interés (como las del BFA) ayuda a que tu plata no pierda valor frente a la inflación.',
+    explicacion: 'Una cuenta de ahorro con interés ayuda a que tu plata no pierda valor frente a la inflación.',
   },
   {
     conceptoId: 'hipoteca',

@@ -8,13 +8,29 @@ export interface VoiceLine { id: string; mascot: string; when: string; text: str
 
 export const VOICE_LINES: VoiceLine[] = raw.lines
 
-/** Presupuesto de peso (R7): 18 frases × ~20 KB. */
-export const VOICE_BUDGET_BYTES = 400 * 1024
-export const VOICE_MAX_FILE_BYTES = 30 * 1024
+/** Presupuesto de peso (R7: +1.5 MB como máximo): frases cortas y las 48 tarjetas a ~20 kbps. */
+export const VOICE_BUDGET_BYTES = 1400 * 1024
+export const VOICE_MAX_FILE_BYTES = 40 * 1024
 
-/** Quita emojis y espacios sobrantes: es lo que oye el motor de voz y la clave para encontrar la grabación. */
-export function cleanForSpeech(text: string): string {
+/**
+ * El dinero del juego son los Fomentos (ƒ). Los motores de voz leen "ƒ" como florín (la antigua
+ * moneda de Holanda), así que se escribe con palabras antes de hablar.
+ */
+function moneyToWords(text: string): string {
   return text
+    .replace(/[+-]?ƒ\s?(\d{1,3}(?:[.,]\d{3})+|\d+)/g, (_, raw: string) => {
+      const n = raw.replace(/[.,]/g, '')
+      return `${n} ${n === '1' ? 'fomento' : 'fomentos'}`
+    })
+    .replace(/ƒ/g, 'fomentos')
+    .replace(/\bPA\b/g, 'Punto de Atención')
+    .replace(/\bx(\d)/g, 'por $1')
+    .replace(/×\s?/g, 'por ')
+}
+
+/** Lo que oye el motor de voz (sin emojis, dinero en palabras) y la clave para encontrar la grabación. */
+export function cleanForSpeech(text: string): string {
+  return moneyToWords(text)
     .replace(/[\u{1F000}-\u{1FFFF}]|[\u{2600}-\u{27BF}]|[\u{1F300}-\u{1F9FF}]|️/gu, '')
     .replace(/\s+/g, ' ')
     .trim()

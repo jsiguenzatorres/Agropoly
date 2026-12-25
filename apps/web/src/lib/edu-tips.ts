@@ -13,12 +13,12 @@ export const EDU_TIPS = {
     {
       icon: '💰',
       title: 'Crédito BFA productivo',
-      body: 'El BFA ofrece créditos agrícolas desde 4% anual para siembra, cosecha y compra de insumos. Más bajo que la banca tradicional.',
+      body: 'El BFA tiene créditos agrícolas para siembra, cosecha y compra de insumos. Preguntá las condiciones en tu agencia antes de firmar.',
     },
     {
       icon: '🏦',
       title: 'Cuenta de ahorro rural',
-      body: 'Las cuentas de ahorro BFA no cobran comisión por manejo y pagan interés mensual. Ideal para guardar la cosecha.',
+      body: 'Una cuenta de ahorro te ayuda a guardar la cosecha para después. Preguntá las condiciones en tu agencia BFA.',
     },
     {
       icon: '📈',
@@ -41,7 +41,7 @@ export const EDU_TIPS = {
     {
       icon: '🎯',
       title: 'Diversificación',
-      body: 'No pongás todo en un solo grupo. La diversificación protege contra eventos negativos (Tarjetas Riesgo).',
+      body: 'No pongás todo en un solo grupo. La diversificación protege contra eventos negativos (Tarjetas de Imprevistos).',
     },
   ]),
 
@@ -75,7 +75,7 @@ export const EDU_TIPS = {
     {
       icon: '🌽',
       title: 'Buenos años de cosecha',
-      body: 'En años de buena cosecha, ahorrá para los años malos. El BFA tiene cuentas de depósito a plazo con buen interés.',
+      body: 'En años de buena cosecha, ahorrá para los años malos. Preguntá en el BFA por el depósito a plazo.',
     },
     {
       icon: '🤝',
@@ -88,7 +88,7 @@ export const EDU_TIPS = {
     {
       icon: '🌪️',
       title: 'Seguro agrícola BFA',
-      body: 'El BFA ofrece seguro agrícola contra sequía, plagas y eventos climáticos. Protege tu inversión.',
+      body: 'Un seguro agrícola protege tu inversión cuando el clima juega en contra. Preguntá en el BFA qué cubre.',
     },
     {
       icon: '⚖️',
@@ -100,14 +100,14 @@ export const EDU_TIPS = {
   jail: (): EduTip => ({
     icon: '🚨',
     title: 'Línea de crédito de emergencia',
-    body: 'El BFA tiene líneas de crédito de emergencia para productores afectados por eventos climáticos extremos.',
+    body: 'Si el clima te golpea, acercate al BFA a preguntar qué apoyo hay para tu caso.',
   }),
 
   build: (): EduTip => pick([
     {
       icon: '🏗️',
       title: 'Crédito para mejoras',
-      body: 'El BFA financia mejoras prediales (silos, riego, invernaderos) hasta 10 años plazo. Aumenta tu productividad.',
+      body: 'Las mejoras (silos, riego, invernaderos) aumentan tu productividad. Preguntá en el BFA cómo financiarlas.',
     },
     {
       icon: '📊',

@@ -1,9 +1,11 @@
 // Analytics endpoints — accepts batched events from the client, exposes
 // aggregated KPIs and a recent-event timeline for the dashboard.
+// Enviar eventos es libre (lo hace cada partida); leerlos pide la contraseña del equipo BFA.
 
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { insertEvents, analyticsSummary, recentEvents } from '../db'
+import { requireAdmin } from './admin-auth'
 
 const app = new Hono()
 
@@ -35,7 +37,7 @@ app.post('/', async c => {
 })
 
 // GET /api/analytics/summary?from=…&to=…
-app.get('/summary', c => {
+app.get('/summary', requireAdmin, c => {
   const from = Number(c.req.query('from') ?? 0)
   const to   = Number(c.req.query('to')   ?? Date.now())
   if (Number.isNaN(from) || Number.isNaN(to)) return c.json({ error: 'invalid range' }, 400)
@@ -43,7 +45,7 @@ app.get('/summary', c => {
 })
 
 // GET /api/analytics/events?from=…&to=…&limit=100
-app.get('/events', c => {
+app.get('/events', requireAdmin, c => {
   const from  = Number(c.req.query('from') ?? 0)
   const to    = Number(c.req.query('to')   ?? Date.now())
   const limit = Math.min(500, Math.max(1, Number(c.req.query('limit') ?? 100)))

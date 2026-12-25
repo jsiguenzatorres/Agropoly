@@ -265,7 +265,7 @@ function Confetti({ at, start, time }: { at: Vector3; start: number; time: Time 
 
 // ─── Director de cámara ──────────────────────────────────────────────────────
 
-interface Props { route: number[]; tokenId: string; playerName: string; theme: Theme; storm?: boolean; rainbow?: boolean; onDone: () => void }
+interface Props { route: number[]; tokenId: string; playerName: string; theme: Theme; storm?: boolean; rainbow?: boolean; owners?: Record<number, { text: string; own: boolean }>; onDone: () => void }
 
 function World({ route, tokenId, theme, storm, rainbow, onDone, onTile }: Props & { onTile: (i: number) => void }) {
   const rider = useRef<Group>(null)
@@ -350,6 +350,7 @@ export default function BoardCinematicScene(props: Props) {
   const [tile, setTile] = useState(0)
   const space = BOARD_DATA[props.route[tile]]
   const arrived = tile === props.route.length - 1
+  const owner = props.owners?.[space.id]
   return (
     <div className="relative h-full w-full">
       <Canvas camera={{ fov: 46, near: 0.1, far: 200 }} dpr={[1, 1.5]}>
@@ -364,8 +365,14 @@ export default function BoardCinematicScene(props: Props) {
         </span>
         <span className="rounded-2xl border-b-4 bg-[#FDF8EE] px-5 py-2 text-xl font-bold text-[#0D2B14] shadow-xl"
           style={{ borderColor: space.group >= 0 ? GROUP_COLOR[space.group] : '#F5C518' }}>
-          {space.name}{arrived && space.price > 0 ? ` · ƒ${space.price}` : ''}
+          {space.name}{arrived && space.price > 0 && !owner ? ` · ƒ${space.price}` : ''}
         </span>
+        {owner && (
+          <span className="rounded-full px-4 py-1 text-sm font-bold text-white shadow-lg"
+            style={{ background: owner.own ? '#1B6B2F' : '#8A4B12' }}>
+            {owner.text}
+          </span>
+        )}
       </div>
     </div>
   )

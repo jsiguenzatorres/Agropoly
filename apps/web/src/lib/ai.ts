@@ -1,5 +1,5 @@
 // Per-difficulty AI strategy. All functions are pure — they read state and return decisions.
-import { canBuild, checkGroupOwnership, AUCTION_MIN_BID, HOTEL_LEVEL } from '@agropoly/game-engine'
+import { canBuild, checkGroupOwnership, unmortgageCost, AUCTION_MIN_BID, HOTEL_LEVEL } from '@agropoly/game-engine'
 import type { Player, BoardSpace, Difficulty } from '@agropoly/game-engine'
 
 const RESERVE: Record<Difficulty, number> = {
@@ -121,6 +121,21 @@ export function aiMortgagePick(
   }
   // Not enough — still mortgage the cheapest to chip away
   return candidates[0].id
+}
+
+// ─── Levantar hipotecas: con lo que sobra sobre la reserva, primero las más baratas ──
+
+export function aiUnmortgagePicks(player: Player, board: BoardSpace[]): number[] {
+  let spare = player.balance - (RESERVE[player.difficulty] ?? 100)
+  return board
+    .filter(s => s.ownerId === player.id && s.mortgaged)
+    .sort((a, b) => a.price - b.price)
+    .filter(s => {
+      if (unmortgageCost(s) > spare) return false
+      spare -= unmortgageCost(s)
+      return true
+    })
+    .map(s => s.id)
 }
 
 // ─── Sanity helper: re-export HOTEL_LEVEL for callers ─────────────────────────

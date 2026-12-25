@@ -58,18 +58,6 @@ export const DIALOGUES = {
     { id: 'maicita',     text: 'Ajá... habrá otras oportunidades. ¡Tranquila!',   mood: 'neutral' },
   ]),
 
-  pay_rent: (): MascotLine => pick([
-    { id: 'don_fomento', text: 'La renta es parte del juego. ¡Con dignidad!',           mood: 'sad' },
-    { id: 'maicita',     text: '¡Ay no! Pero tranqui, la próxima es tuya.',             mood: 'worried' },
-    { id: 'don_fomento', text: 'Nadie escapa de la renta. ¡Ya vendrán tiempos mejores!', mood: 'sad' },
-  ]),
-
-  pay_tax: (): MascotLine => pick([
-    { id: 'don_fomento', text: 'Los impuestos sostienen el país. ¡A pagarlo!',          mood: 'neutral' },
-    { id: 'maicita',     text: '¡Impuestos! Así funciona la economía nacional.',        mood: 'worried' },
-    { id: 'don_fomento', text: 'Recuerden: los impuestos financian el desarrollo rural.', mood: 'neutral' },
-  ]),
-
   cosecha: (): MascotLine => pick([
     { id: 'maicita',     text: '¡Tarjeta Cosecha! ¡Buenas noticias te esperan!',       mood: 'excited' },
     { id: 'don_fomento', text: 'La cosecha siempre trae bendiciones al campo.',        mood: 'happy' },
@@ -147,10 +135,21 @@ export const DIALOGUES = {
     { id: 'don_fomento', text: `${playerName} usó su Tarjeta Libre de Emergencia. ¡Listo para seguir!`, mood: 'happy' },
     { id: 'maicita',     text: `¡${playerName} se salvó con su carta! Ahora a jugar fuerte.`,            mood: 'excited' },
   ]),
-  commentary_climate_extreme: (climate: 'tormenta' | 'arcoiris'): MascotLine =>
-    climate === 'tormenta'
-      ? { id: 'la_tormenta', text: '⛈️ ¡Viene tormenta! Las cosechas valen la mitad esta ronda.', mood: 'worried' }
-      : { id: 'la_vaquita',  text: '🌈 ¡Arcoíris en el campo! Las cosechas valen el doble. ¡Aprovechen!', mood: 'excited' },
+  // Anuncio del clima: suena cada vez que cambia (no hay turno fijo)
+  commentary_climate: (climate: 'sol' | 'lluvia' | 'tormenta' | 'arcoiris'): MascotLine => {
+    const lines: Record<typeof climate, MascotLine> = {
+      sol:      { id: 'don_fomento', text: '☀️ Sale el sol. Las cosechas pagan un cuarto más.',                  mood: 'happy' },
+      lluvia:   { id: 'don_fomento', text: '🌧 Llegan las lluvias. Las cosechas pagan la mitad más.',           mood: 'happy' },
+      tormenta: { id: 'la_tormenta', text: '⛈️ ¡Viene tormenta! Las cosechas valen la mitad mientras dure.',    mood: 'worried' },
+      arcoiris: { id: 'la_vaquita',  text: '🌈 ¡Arcoíris en el campo! Las cosechas valen el doble. ¡Aprovechen!', mood: 'excited' },
+    }
+    return lines[climate] ?? lines.sol
+  },
+
+  // Narración de la intro
+  intro_title: (): MascotLine => ({ id: 'don_fomento', text: 'AGROPOLY BFA. El sueño productivo de El Salvador.', mood: 'happy' }),
+  intro_start: (): MascotLine => ({ id: 'maicita', text: '¡Que comience la partida!', mood: 'excited' }),
+
   commentary_trade_accepted: (fromName: string, toName: string): MascotLine => pick([
     { id: 'don_fomento', text: `${fromName} y ${toName} cerraron un trato. Así se hace negocio.`, mood: 'happy' },
     { id: 'maicita',     text: `¡Trato hecho entre ${fromName} y ${toName}!`,                      mood: 'excited' },

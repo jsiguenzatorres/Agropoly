@@ -9,7 +9,7 @@ import {
   type VoiceManifest,
 } from './voice-lines'
 
-export interface SpeakOpts { rate?: number; pitch?: number; volume?: number }
+export interface SpeakOpts { rate?: number; pitch?: number; volume?: number; mascot?: string }
 
 export interface AudioLike {
   volume: number

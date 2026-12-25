@@ -1,7 +1,8 @@
 import { getNetWorth, HOTEL_LEVEL } from '@agropoly/game-engine'
 import type { GameState } from '@agropoly/game-engine'
+import { API_BASE } from './server-url'
 
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:2567'
+const API_URL = API_BASE
 
 interface SessionPayload {
   session: {

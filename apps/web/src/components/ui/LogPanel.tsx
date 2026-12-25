@@ -11,9 +11,9 @@ export function LogPanel() {
       {/* Toggle button */}
       <button
         onClick={() => setOpen(!open)}
-        className="fixed top-2 right-24 sm:top-4 sm:right-72 z-30 glass-card px-2 py-1 text-[10px] sm:text-xs font-mono text-bfa-cream/60"
+        className="fixed top-12 right-2 sm:top-4 sm:right-72 z-30 glass-card px-2 py-1 text-[10px] sm:text-xs font-mono text-bfa-cream/60"
       >
-        📜 {open ? 'cerrar' : `historial (${entries.length})`}
+        📜 {open ? 'cerrar' : <><span className="hidden sm:inline">historial </span>({entries.length})</>}
       </button>
 
       {open && (

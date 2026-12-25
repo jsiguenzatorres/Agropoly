@@ -75,8 +75,8 @@ VITE_API_URL=http://localhost:2567
 VITE_SENTRY_DSN=
 ```
 
-> ⚠️ **Seguridad**: el `ADMIN_PASSWORD` default es `agropoly-bfa-2026` (solo dev).
-> En producción, cambialo a algo único conocido únicamente por el equipo BFA.
+> ⚠️ **Seguridad**: no hay contraseña por defecto. Si `ADMIN_PASSWORD` no está definida, el servidor
+> genera una temporal al arrancar y la muestra en su consola.
 
 ---
 
@@ -135,34 +135,9 @@ Agropoly/
 
 ## Despliegue en producción
 
-### Cliente (`apps/web`) → hosting estático
-
-Compatible con cualquier proveedor de static hosting:
-
-- **Vercel** / **Netlify** / **Cloudflare Pages** / **GitHub Pages**
-
-```bash
-pnpm --filter @agropoly/web build
-# Output: apps/web/dist
-```
-
-Configurar la variable `VITE_API_URL` apuntando al server desplegado.
-
-### Server (`apps/server`) → Node.js runtime
-
-Necesita un host con Node.js + soporte para **WebSockets** (Colyseus):
-
-- **Railway** / **Fly.io** / **Render** / **VPS propio**
-
-```bash
-pnpm --filter @agropoly/server build
-pnpm --filter @agropoly/server start
-```
-
-**Importante**:
-- El server expone puerto HTTP + WebSocket — verificar que el hosting lo permita.
-- **Persistir el directorio `./data/`** entre deploys (contiene la SQLite con partidas, leaderboard, analytics y contenido de Historias del Campo).
-- Setear todas las variables de `.env` en el panel del hosting.
+Ver [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md): paquete para una red sin salida a Internet
+(`npm run paquete:intranet`) y versión web en un servidor propio. En ambos, un solo servidor
+entrega la web y las salas.
 
 ---
 
@@ -170,7 +145,8 @@ pnpm --filter @agropoly/server start
 
 URL: `/admin/historias`
 
-- **Default dev password**: `agropoly-bfa-2026`
+- **Sin contraseña por defecto**: si falta `ADMIN_PASSWORD`, la temporal aparece en la consola del servidor.
+- La misma contraseña abre el editor de historias y el panel de datos (`/dashboard`).
 - **Producción**: setear `ADMIN_PASSWORD` en el `.env` del server con un valor único conocido solo por el equipo BFA.
 - Sesión de 24h en cookie `httpOnly`.
 - Permite editar los textos de las 6 mascotas (origen, rubro, desafíos, producto BFA, etc.) sin redeploy.

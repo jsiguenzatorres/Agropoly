@@ -4,7 +4,8 @@ import {
   mortgageValue, unmortgageCost, sellBuildingValue, getNetWorth,
   checkGroupOwnership, MORTGAGE_RATE, UNMORTGAGE_RATE,
 } from './rules'
-import { BOARD_DATA, WEALTH_VICTORY, AUCTION_MIN_BID, CLIMATE_INFO, rollClimate, HOTEL_LEVEL } from './board'
+import { BOARD_DATA, WEALTH_VICTORY, AUCTION_MIN_BID, CLIMATE_INFO, HOTEL_LEVEL } from './board'
+import { changeChance, nextWeather, isExtremeWeather, INITIAL_WEATHER, type Weather } from './climate'
 import { COSECHA_DECK, RIESGO_DECK, shuffle } from './cards'
 import type { BoardSpace, Player } from './types'
 
@@ -273,12 +274,43 @@ describe('BOARD_DATA integrity', () => {
   })
 })
 
-describe('Climate die', () => {
-  it('rolls one of 4 faces', () => {
-    for (let i = 0; i < 50; i++) {
-      const face = rollClimate()
-      expect(['sol', 'lluvia', 'tormenta', 'arcoiris']).toContain(face)
+describe('Clima', () => {
+  // Generador determinista para que las pruebas de frecuencia no fallen al azar
+  const seeded = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647
+
+  it('no cambia apenas llega: el clima normal dura al menos 4 tiradas y el extremo 3', () => {
+    expect(changeChance('sol', 0)).toBe(0)
+    expect(changeChance('lluvia', 2)).toBe(0)
+    expect(changeChance('tormenta', 1)).toBe(0)
+    expect(changeChance('sol', 3)).toBeGreaterThan(0)
+    expect(changeChance('sol', 50)).toBeLessThan(1)   // nunca es por tiempo fijo
+  })
+
+  it('después de tormenta o arcoíris siempre viene clima normal', () => {
+    for (const face of ['tormenta', 'arcoiris'] as const) {
+      for (const r of [0, 0.3, 0.49]) {
+        const rolls = [0, r]
+        const w = nextWeather({ face, age: 5 }, () => rolls.shift()!)
+        expect(isExtremeWeather(w.face)).toBe(false)
+        expect(w.age).toBe(0)
+      }
     }
+  })
+
+  it('tormenta y arcoíris son poco frecuentes (antes eran la mitad de las tiradas)', () => {
+    const rng = seeded(12345)
+    let w: Weather = INITIAL_WEATHER
+    let extreme = 0, changes = 0
+    const N = 20_000
+    for (let i = 0; i < N; i++) {
+      const next = nextWeather(w, rng)
+      if (next.face !== w.face) changes++
+      w = next
+      if (isExtremeWeather(w.face)) extreme++
+    }
+    expect(extreme / N).toBeGreaterThan(0.08)
+    expect(extreme / N).toBeLessThan(0.22)
+    expect(changes / N).toBeLessThan(0.25)   // en promedio, un cambio cada 5 tiradas o más
   })
 
   it('all faces have multipliers > 0', () => {
@@ -302,7 +334,7 @@ describe('Card decks', () => {
   })
 
   it('every card has a valid effect action', () => {
-    const valid = ['collect', 'pay', 'move', 'move_relative', 'jail_free', 'go_to_jail', 'pay_per_building', 'collect_from_players']
+    const valid = ['collect', 'pay', 'move', 'move_relative', 'move_nearest_unowned', 'jail_free', 'go_to_jail', 'pay_per_building', 'collect_from_players']
     ;[...COSECHA_DECK, ...RIESGO_DECK].forEach(c => {
       expect(valid).toContain(c.effect.action)
     })

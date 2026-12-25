@@ -3,6 +3,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useGameSource } from '../../store/useGameSource'
+import { usePresentationStore } from '../../store/presentationStore'
 import { CLIMATE_INFO, CLIMATE_FACES, type ClimateFace } from '@agropoly/game-engine'
 
 const KEYFRAMES = `
@@ -47,6 +48,12 @@ export function ClimateDieRoll({ mode }: Props) {
   const lastClimate = useRef<string | null>(null)
   const spinInterval = useRef<ReturnType<typeof setInterval> | null>(null)
   const finalFace = useRef<ClimateFace>('sol')
+
+  const setBusy = usePresentationStore(s => s.setBusy)
+  useEffect(() => {
+    setBusy('climate', rolling)
+    return () => setBusy('climate', false)
+  }, [rolling, setBusy])
 
   useEffect(() => {
     if (!game?.climate) return
@@ -122,6 +129,12 @@ export function ClimateDieRoll({ mode }: Props) {
           textAlign: 'center',
           animation: 'climate-die-pop 0.4s ease-out 0.2s both',
         }}>
+          <p style={{
+            color: '#FDF8EE', fontSize: '11px', fontFamily: 'monospace', letterSpacing: '0.3em',
+            margin: '0 0 2px', textShadow: '0 2px 8px rgba(0,0,0,0.7)',
+          }}>
+            CAMBIA EL CLIMA
+          </p>
           <p style={{
             color: '#F5C518', fontWeight: 800, fontSize: '28px',
             fontFamily: 'Playfair Display, Georgia, serif',

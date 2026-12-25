@@ -32,7 +32,7 @@ const KEYFRAMES = `
 }
 `
 
-const PARTICLE_EMOJI = ['🌽', '☕', '🪙', '🌾', '⭐']
+const PARTICLE_EMOJI = ['🌽', '☕', '💰', '🌾', '⭐']
 
 function Particles() {
   const pieces = useMemo(() => Array.from({ length: 24 }, (_, i) => ({
@@ -129,18 +129,13 @@ export function Component() {
 
         {/* Logo — phase 3 */}
         {phase >= 3 && (
-          <h1
-            className="font-accent font-black text-[clamp(64px,16vw,120px)] leading-none tracking-[-1px]"
-            style={{
-              background: 'linear-gradient(90deg, #F5C518 0%, #FDF8EE 30%, #F5C518 50%, #FDF8EE 70%, #F5C518 100%)',
-              backgroundSize: '200% 100%',
-              WebkitBackgroundClip: 'text',
-              backgroundClip: 'text',
-              WebkitTextFillColor: 'transparent',
-              animation: 'splash-rise 0.9s cubic-bezier(0.34,1.56,0.64,1) both, splash-shimmer 4s linear infinite',
-            }}
-          >
-            AGROPOLY
+          <h1 style={{ animation: 'splash-rise 0.9s cubic-bezier(0.34,1.56,0.64,1) both' }}>
+            <img
+              src="/bfa/logo-agropoly.webp"
+              alt="AGROPOLY"
+              width={720} height={235}
+              className="w-[min(90vw,460px)] h-auto rounded-2xl shadow-2xl"
+            />
           </h1>
         )}
 

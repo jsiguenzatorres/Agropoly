@@ -89,14 +89,34 @@ const ART: Record<Art, JSX.Element> = {
       ))}
     </>
   ),
+  // Mata de maíz en plena milpa: espiga dorada, hojas largas, elote y un ayote al pie
   milpa: (
     <>
-      <g className="tk-extra" style={{ transformOrigin: '50px 46px' }}>
-        <path d="M50 46C46 24 30 14 14 18c3 18 18 27 36 28zM50 46c4-22 20-32 36-28-3 18-18 27-36 28z" fill="#5CBF4A" {...S} />
-        <path d="M50 44C41 30 43 16 50 7c7 9 9 23 0 37z" fill="#8FD85A" {...S} />
+      <g className="tk-extra" style={{ transformOrigin: '50px 20px' }} fill="none" strokeLinecap="round">
+        {['M50 22V-9', 'M50 17Q43 3 33-3', 'M50 17Q57 3 67-3', 'M50 24Q39 13 27 12', 'M50 24Q61 13 73 12'].map(d => (
+          <g key={d}>
+            <path d={d} stroke={INK} strokeWidth="8" />
+            <path d={d} stroke="#F2C230" strokeWidth="3.6" />
+          </g>
+        ))}
       </g>
-      <path d="M18 66c0-30 64-30 64 0 0 18-14 27-32 27S18 84 18 66z" fill="#A9713F" {...S} />
-      <Face y={65} />
+      <g className="tk-extra" style={{ transformOrigin: '50px 60px' }}>
+        <path d="M42 46C26 24 4 26-9 52c17-10 29-5 47 16zM58 46c16-22 38-20 51 6-17-10-29-5-47 16z" fill="#3E9B3A" {...S} />
+        <path d="M42 68C26 57 10 63 4 80c13-7 25-3 38 8zM58 68c16-11 32-5 38 12-13-7-25-3-38 8z" fill="#52B043" {...S} />
+      </g>
+      <path d="M50 16c18 9 24 32 21 54-2 14-11 20-21 20s-19-6-21-20c-3-22 3-45 21-54z" fill="#8FD05A" {...S} />
+      <path d="M50 19c-9 10-15 24-16 40M50 19c9 10 15 24 16 40" fill="none" stroke="#4E9A36" strokeWidth="2.5" strokeLinecap="round" />
+      <g transform="rotate(32 73 38)">
+        <ellipse cx="73" cy="37" rx="7.5" ry="14" fill="#FFD43B" {...S} />
+        <path d="M70 29v16M76 29v16M67 34h12M66 41h14" stroke="#D99A0B" strokeWidth="1.4" fill="none" />
+        <path d="M73 55c-11-2-13-14-9-23 1 9 5 13 9 16 4-3 8-7 9-16 4 9 2 21-9 23z" fill="#3FA34D" {...S} />
+      </g>
+      <Face y={55} gap={10} />
+      <g>
+        <ellipse cx="17" cy="95" rx="12" ry="8.5" fill="#F08C2E" {...S} />
+        <path d="M17 87c-6 4-6 12 0 16M17 87c6 4 6 12 0 16" fill="none" stroke="#B8611A" strokeWidth="1.8" />
+        <path d="M17 86q0-6 6-7" fill="none" stroke="#3E8E3A" strokeWidth="4" strokeLinecap="round" />
+      </g>
     </>
   ),
   pez: (
@@ -137,7 +157,7 @@ const RIG: Record<Art, { l: number; r: number; y: number; arm: string; hand: str
   cafe:     { l: 21, r: 79, y: 60, arm: '#9A6238', hand: '#C8925F', legs: true },
   vaca:     { l: 24, r: 76, y: 62, arm: '#F7F3EA', hand: '#4A3A34', legs: true },
   tractor:  { l: 15, r: 85, y: 52, arm: '#2E9B52', hand: '#F5C518', legs: false },
-  milpa:    { l: 20, r: 80, y: 68, arm: '#5CBF4A', hand: '#8FD85A', legs: true },
+  milpa:    { l: 32, r: 68, y: 57, arm: '#3E9B3A', hand: '#8FD05A', legs: true },
   pez:      { l: 30, r: 82, y: 64, arm: '#0E7FB8', hand: '#43B6EE', legs: false },
   verduras: { l: 15, r: 85, y: 56, arm: '#3FA34D', hand: '#E8473B', legs: true },
   cerdo:    { l: 16, r: 84, y: 62, arm: '#FBB8C8', hand: '#F48FA8', legs: true },

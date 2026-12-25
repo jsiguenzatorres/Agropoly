@@ -9,7 +9,7 @@
 **AGROPOLY BFA** es el juego de mesa estratégico digital y físico del **Banco de Fomento Agropecuario de El Salvador**. Adapta la mecánica clásica del Monopoly al universo agropecuario salvadoreño con:
 
 - 40 casillas representando agencias, servicios y geografía de El Salvador
-- Sistema monetario propio: **Fomentos (ƒ)**
+- Sistema monetario propio: **Dinero Fomento (ƒ)**
 - 6 mascotas con voz IA (ElevenLabs) y personalidad definida
 - Motor educativo de conceptos financieros para jóvenes 9–19 años
 - Compatibilidad web + móvil + PWA
@@ -129,7 +129,7 @@ la_tormenta → SOLO tarjetas Riesgo y Emergencia Climática
 
 ### Posiciones Clave
 ```
-0:  INICIO (GO) — cobra ƒ200 al pasar, ƒ200 extra si cae exactamente
+0:  INICIO (GO) — cobra ƒ200 al pasar o al caer (una sola vez)
 10: Emergencia Climática (JAIL)
 20: Feria del Campo (FREE PARKING)
 30: Ir a Emergencia (GO TO JAIL)
@@ -227,6 +227,7 @@ class PlayerState extends Schema {
 ### Condiciones de Victoria
 - **Última persona en pie** (todos demás quebrados)
 - **Primer jugador en alcanzar ƒ5,000 neto** (patrimonio = efectivo + propiedades + mejoras - hipotecas)
+- **Límite de turnos (opcional, pendiente de aprobación del BFA)**: al crear la partida se elige 10, 20 o 30 turnos por jugador; al cumplirse gana el mayor patrimonio (en empate, más efectivo). Sin elegirlo, no hay límite.
 
 ---
 
@@ -236,7 +237,7 @@ class PlayerState extends Schema {
 FÁCIL:
   - Compra si balance >= precio (75% probabilidad)
   - No construye hasta turno 10
-  - Nunca hipoteca
+  - Solo hipoteca para no quebrar (como todos)
   - Paga ƒ50 cárcel inmediatamente si balance > ƒ300
 
 DIFÍCIL:

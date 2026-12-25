@@ -32,7 +32,7 @@ const ASPIRATIONS: Record<TokenId, string[]> = {
     '"Pienso construir Centros BFA en cada zona cafetalera."',
   ],
   vaca: [
-    '"¡Muuu! Voy a quebrar a todos sin perder ni un colón."',
+    '"¡Muuu! Voy a quebrar a todos sin perder ni un fomento."',
     '"La Vaquita BFA quiere su patrimonio de ƒ5,000. ¡Y lo logra!"',
   ],
   tractor: [

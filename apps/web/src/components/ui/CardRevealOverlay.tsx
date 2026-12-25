@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useGameSource } from '../../store/useGameSource'
-import { speak, stopSpeech } from '../../lib/speech'
+import { speakLine, stopLine } from '../../lib/voice-player'
+import { usePresentationStore } from '../../store/presentationStore'
+import { BfaLeaf } from './ContractCard'
+import { CardMoneyLine } from './CardMoneyLine'
 import { sfx } from '../../lib/sfx'
 import type { Card } from '@agropoly/game-engine'
 
@@ -48,7 +51,8 @@ function effectKindForCard(card: Card): EffectKind {
     case 'pay_per_building':           return 'hammers'
     case 'go_to_jail':                 return 'jail'
     case 'move':
-    case 'move_relative':              return 'compass'
+    case 'move_relative':
+    case 'move_nearest_unowned':       return 'compass'
     case 'jail_free':                  return 'sparkles'
     default:                           return 'none'
   }
@@ -62,7 +66,7 @@ function CoinRain() {
     cxEnd: `${(Math.random() - 0.5) * 18}vw`,
     delay: Math.random() * 0.8,
     duration: 1.4 + Math.random() * 1.2,
-    emoji: Math.random() > 0.4 ? '🪙' : '💰',
+    emoji: Math.random() > 0.4 ? '💰' : '🌽',
   })), [])
   return (
     <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none' }}>
@@ -138,18 +142,19 @@ export function CardRevealOverlay({ mode }: Props) {
       setPhase('idle')
       setCard(null)
       setTypedText('')
-      stopSpeech()
       return
     }
     setCard(pendingCard)
     setPhase('enter')
+    usePresentationStore.getState().setCardOpen(true)
     sfx.card()
 
     const t1 = setTimeout(() => setPhase('flip'), 700)
     const t2 = setTimeout(() => {
       setPhase('shown')
       // Narrate once revealed
-      speak(`${pendingCard.title}. ${pendingCard.text}`, { rate: 1.05 })
+      const narrator = pendingCard.type === 'riesgo' ? 'la_tormenta' : 'don_fomento'
+      void speakLine(narrator, `${pendingCard.title}. ${pendingCard.text}`, { mascot: narrator })
     }, 1500)
 
     // Typewriter for the body text once visible
@@ -167,15 +172,16 @@ export function CardRevealOverlay({ mode }: Props) {
     return () => {
       clearTimeout(t1); clearTimeout(t2); clearTimeout(t3)
       if (typeTimer) clearInterval(typeTimer)
-      stopSpeech()
+      stopLine()
+      usePresentationStore.getState().setCardOpen(false)
     }
   }, [pending, pendingCard?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!card || phase === 'idle') return null
 
   const isCosecha = card.type === 'cosecha'
-  const accentColor = isCosecha ? '#1B6B2F' : '#4A1A4A'
-  const accentEdge  = isCosecha ? '#2E8B4A' : '#7A2E7A'
+  const accent = isCosecha ? '#F28C2A' : '#F5D800'
+  const title  = isCosecha ? 'COSECHA' : 'IMPREVISTOS'
   const fxKind = effectKindForCard(card)
 
   // Active animation based on phase
@@ -186,6 +192,15 @@ export function CardRevealOverlay({ mode }: Props) {
   : undefined
 
   const facingFront = phase === 'shown' || phase === 'exit'
+
+  const farmer = (
+    <img
+      src={isCosecha ? '/bfa/productora.webp' : '/bfa/productor.webp'}
+      alt=""
+      className="h-[82%] self-end object-contain shrink-0"
+      style={{ maxWidth: '27%' }}
+    />
+  )
 
   return (
     <>
@@ -205,11 +220,20 @@ export function CardRevealOverlay({ mode }: Props) {
         {phase === 'shown' && fxKind === 'sparkles'   && <PulseRings />}
         {phase === 'shown' && fxKind === 'lightning'  && <LightningBurst />}
 
-        {/* 3D card container */}
+        {/* Cuánto se recibe o se paga, justo debajo de la tarjeta */}
+        {phase === 'shown' && (
+          <div style={{ position: 'absolute', left: 0, right: 0, top: 'calc(50% + min(94vw, 470px) * 0.306 + 14px)' }}>
+            <CardMoneyLine card={card} mode={mode} large />
+          </div>
+        )}
+
+        {/* 3D card container: apaisada, como la tarjeta impresa */}
         <div
           style={{
             position: 'absolute', top: '50%', left: '50%',
-            width: '340px', height: '480px',
+            width: 'min(94vw, 470px)', aspectRatio: '1063 / 650',
+            // Al terminar la animación la carta debe seguir centrada
+            transform: 'translate(-50%, -50%)',
             perspective: '1500px',
             pointerEvents: 'none',
             animation,
@@ -226,126 +250,46 @@ export function CardRevealOverlay({ mode }: Props) {
           }}
           data-role="card"
         >
-          {/* Card BACK (visible during entry until flip completes) */}
-          <div
+          {/* Reverso (se ve hasta que la carta gira) */}
+          <img
+            src={isCosecha ? '/bfa/cosecha.webp' : '/bfa/imprevistos.webp'}
+            alt={title}
             style={{
-              position: 'absolute', inset: 0,
-              borderRadius: '20px',
-              background: `linear-gradient(135deg, ${accentColor} 0%, #0D2B14 100%)`,
-              border: `3px solid ${accentEdge}`,
-              boxShadow: '0 30px 80px rgba(0,0,0,0.6), 0 0 60px rgba(245,197,24,0.2)',
-              display: facingFront ? 'none' : 'flex',
-              alignItems: 'center', justifyContent: 'center', flexDirection: 'column',
-              gap: '20px',
-              backfaceVisibility: 'hidden',
+              position: 'absolute', inset: 0, width: '100%', height: '100%',
+              borderRadius: '10px', display: facingFront ? 'none' : 'block',
+              transform: 'rotateY(180deg)', boxShadow: '0 30px 80px rgba(0,0,0,0.6)',
             }}
-          >
-            <p style={{
-              color: '#F5C518', fontWeight: 700, fontSize: '24px',
-              letterSpacing: '0.3em', fontFamily: 'Playfair Display, Georgia, serif',
-              transform: 'rotateY(180deg)',
-            }}>
-              {isCosecha ? 'COSECHA' : 'RIESGO'}
-            </p>
-            <div style={{
-              width: '120px', height: '120px', borderRadius: '50%',
-              background: 'rgba(245,197,24,0.08)',
-              border: '2px solid rgba(245,197,24,0.35)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: '54px',
-              transform: 'rotateY(180deg)',
-            }}>
-              🏦
-            </div>
-            <p style={{
-              color: 'rgba(245,232,200,0.5)', fontSize: '11px',
-              letterSpacing: '0.25em', fontFamily: 'monospace',
-              transform: 'rotateY(180deg)',
-            }}>
-              BANCO DE FOMENTO AGROPECUARIO
-            </p>
-          </div>
+          />
 
-          {/* Card FRONT (visible after flip) */}
+          {/* Anverso */}
           <div
+            data-testid="event-card"
             style={{
               position: 'absolute', inset: 0,
-              borderRadius: '20px',
-              background: 'linear-gradient(180deg, #FDF8EE 0%, #F0E8D0 100%)',
-              border: `4px solid ${accentEdge}`,
-              boxShadow: '0 30px 80px rgba(0,0,0,0.6), 0 0 80px rgba(245,197,24,0.3)',
+              borderRadius: '10px', background: '#FFFFFF',
+              border: `8px solid ${accent}`,
+              boxShadow: '0 30px 80px rgba(0,0,0,0.6)',
               display: facingFront ? 'flex' : 'none',
-              flexDirection: 'column',
-              padding: '24px',
-              gap: '16px',
+              alignItems: 'stretch', gap: '8px',
+              padding: '10px 10px 0',
               backfaceVisibility: 'hidden',
+              color: '#0E2F52',
             }}
           >
-            {/* Header band */}
-            <div style={{
-              background: accentColor,
-              margin: '-24px -24px 0',
-              padding: '12px 24px',
-              borderRadius: '16px 16px 0 0',
-              textAlign: 'center',
-            }}>
-              <p style={{
-                color: '#F5C518', fontWeight: 700, fontSize: '16px',
-                letterSpacing: '0.2em', fontFamily: 'Playfair Display, Georgia, serif',
-                margin: 0,
-              }}>
-                {isCosecha ? '🌽 COSECHA' : '⚡ RIESGO'}
+            {!isCosecha && farmer}
+            <div className={`flex-1 min-w-0 flex flex-col pb-2 ${isCosecha ? 'items-start text-left' : 'items-end text-right'}`}>
+              <div className={`flex w-full ${isCosecha ? 'justify-start' : 'justify-end'}`}><BfaLeaf size={28} /></div>
+              <p className="font-extrabold text-lg leading-tight border-b-2 mt-1 mb-1.5" style={{ borderColor: '#0E2F52' }}>{title}</p>
+              <p className="font-bold text-sm leading-tight">{card.icon} {card.title}</p>
+              <p className="text-[13px] leading-snug text-black mt-1">
+                {typedText}
+                {typedText.length < card.text.length && (
+                  <span style={{ animation: 'typewriter-caret 0.8s steps(1) infinite' }}>▎</span>
+                )}
               </p>
+              <p className="mt-auto text-[9px] font-mono tracking-widest text-black/40">TOCÁ PARA CONTINUAR</p>
             </div>
-
-            {/* Big icon */}
-            <div style={{
-              fontSize: '88px',
-              textAlign: 'center',
-              filter: 'drop-shadow(0 4px 16px rgba(0,0,0,0.25))',
-            }}>
-              {card.icon}
-            </div>
-
-            {/* Title */}
-            <p style={{
-              color: '#0D2B14',
-              fontWeight: 700, fontSize: '22px',
-              textAlign: 'center',
-              fontFamily: 'Playfair Display, Georgia, serif',
-              margin: 0,
-              lineHeight: 1.2,
-            }}>
-              {card.title}
-            </p>
-
-            {/* Body — typewriter */}
-            <p style={{
-              color: '#3A3A3A',
-              fontSize: '14px',
-              textAlign: 'center',
-              lineHeight: 1.5,
-              fontFamily: 'DM Sans, system-ui, sans-serif',
-              margin: 0,
-              flex: 1,
-            }}>
-              {typedText}
-              {typedText.length < card.text.length && (
-                <span style={{ animation: 'typewriter-caret 0.8s steps(1) infinite', color: accentColor }}>▎</span>
-              )}
-            </p>
-
-            {/* Hint */}
-            <p style={{
-              color: 'rgba(13,43,20,0.4)',
-              fontSize: '10px',
-              textAlign: 'center',
-              fontFamily: 'monospace',
-              letterSpacing: '0.2em',
-              margin: 0,
-            }}>
-              CLICK PARA CONTINUAR
-            </p>
+            {isCosecha && farmer}
           </div>
         </div>
       </div>

@@ -54,3 +54,4 @@ export interface LeaderboardEntry {
   gameDate: string
 }
 
+export * from './historias'

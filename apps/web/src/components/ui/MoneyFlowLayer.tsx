@@ -94,7 +94,7 @@ function FlightAnim({ v }: { v: FlightView }) {
             dominantBaseline="middle"
             style={{ filter: 'drop-shadow(0 2px 6px rgba(245,197,24,0.55))' }}
           >
-            🪙
+            💰
             <animateMotion
               path={path}
               dur="1.1s"

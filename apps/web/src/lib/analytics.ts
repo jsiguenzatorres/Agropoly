@@ -7,7 +7,9 @@
 //   setAnalyticsContext({ sessionId: 'sol-123', userName: 'Josué' })
 //   track('game_started', { mode: 'solo', eduMode: true, players: 3 })
 
-const API_URL    = (import.meta.env.VITE_API_URL ?? 'http://localhost:2567') + '/api/analytics'
+import { API_BASE } from './server-url'
+
+const API_URL    = API_BASE + '/api/analytics'
 const STORAGE_KEY = 'agropoly:analytics:queue'
 const MAX_BUFFER  = 20
 const FLUSH_MS    = 5000

@@ -21,6 +21,7 @@ export interface GameSource {
   skipBuy:      () => void
   confirmRent:  () => void
   confirmTax:   () => void
+  confirmDebt:  () => void
   drawCard:     () => void
   applyCard:    () => void
   payJailFine:  () => void
@@ -57,6 +58,7 @@ export function useGameSource(mode: 'solo' | 'multi'): GameSource {
       skipBuy:       multi.skipBuy,
       confirmRent:   multi.confirmRent,
       confirmTax:    multi.confirmTax,
+      confirmDebt:   multi.confirmDebt,
       drawCard:      multi.drawCard,
       applyCard:     multi.applyCard,
       payJailFine:   multi.payJailFine,
@@ -86,6 +88,7 @@ export function useGameSource(mode: 'solo' | 'multi'): GameSource {
     skipBuy:       solo.skipBuy,
     confirmRent:   solo.confirmRent,
     confirmTax:    solo.confirmTax,
+    confirmDebt:   solo.confirmDebt,
     drawCard:      solo.drawCard,
     applyCard:     solo.applyCard,
     payJailFine:   solo.payJailFine,

@@ -100,11 +100,16 @@ function L({ items }: { items: string[] }) {
 function Objetivo() {
   return (
     <>
+      <img src="/bfa/familia.webp" alt="Familia productora de AGROPOLY" className="w-full max-w-[260px] mx-auto rounded-xl" />
+      <H>La historia</H>
+      <P>El Banco de Fomento Agropecuario creó AGROPOLY para celebrar sus 51 años. Sos un productor que vende en todo el país y hace crecer su negocio con los productos del BFA: conocés sus puntos de atención, su financiamiento, sus canales electrónicos y consejos de ahorro.</P>
+      <H>La moneda</H>
+      <P>Se juega con Dinero Fomento (ƒ).</P>
       <H>El campo es tu negocio</H>
       <P>Sos un productor agrícola en El Salvador. Tu meta: hacer crecer tu patrimonio comprando propiedades, construyendo mejoras y cobrando renta a quienes caigan en ellas. El BFA te respalda con créditos, seguros y asesoría.</P>
       <H>Dos formas de ganar</H>
       <L items={[
-        'Patrimonio ≥ ƒ5,000: balance + propiedades + mejoras. Ganás inmediatamente al alcanzarlo.',
+        'Patrimonio ≥ ƒ5,000: balance + propiedades + mejoras. Se revisa al terminar cada turno.',
         'Último en pie: el resto de jugadores quiebran y vos sos el único solvente.',
       ]}/>
     </>
@@ -116,13 +121,14 @@ function Turno() {
     <>
       <H>Cada turno seguís estos pasos</H>
       <L items={[
-        'Lanzás dos dados (2D6) + un dado climático ☀️🌧⛈🌈 que afecta las Cosechas.',
+        'Lanzás dos dados (2D6). El clima ☀️🌧⛈🌈 puede cambiar con cada tirada y afecta las Cosechas.',
         'Movés tu ficha esa cantidad de casillas. Si pasás por INICIO recibís ƒ200.',
-        'Resolvés la casilla donde caés: comprar, pagar renta, sacar tarjeta, etc.',
-        'Si sacaste dobles: jugás otra vez. Tres dobles seguidos → vas a Emergencia.',
+        'Resolvés la casilla donde caés (también si te movió una tarjeta): comprar, pagar renta, sacar tarjeta, etc.',
+        'Si sacaste dobles: jugás otra vez. Tres dobles seguidos → vas a Emergencia y termina tu turno.',
         'Al terminar podés construir, vender mejoras, hipotecar, deshipotecar, proponer trades (multi), y luego "Terminar turno".',
       ]}/>
-      <H>Dado climático</H>
+      <H>El clima</H>
+      <P>El clima se queda varias jugadas y cambia al azar, sin turno fijo. El medidor muestra qué tan cerca está de cambiar. Tormenta y arcoíris son poco frecuentes y duran poco. Afecta lo que cobrás con las Tarjetas Cosecha.</P>
       <L items={[
         '☀️ Sol: cosechas ×1.25',
         '🌧 Lluvia: cosechas ×1.50',
@@ -166,9 +172,9 @@ function Carcel() {
       <L items={[
         '🎟️ Usar una Tarjeta Libre de Emergencia si la tenés.',
         '💰 Pagar fianza de ƒ50.',
-        '🎲 Tirar dobles (hasta 3 intentos; al 3er fallo pagás ƒ50 forzado).',
+        '🎲 Tirar dobles (hasta 3 intentos; al 3er fallo pagás ƒ50 forzado). Si salís con dobles, avanzás esa cantidad y termina tu turno.',
       ]}/>
-      <P>Mientras estás en Emergencia no cobrás renta de tus propiedades.</P>
+      <P>Aunque estés en Emergencia, seguís cobrando renta por tus propiedades.</P>
     </>
   )
 }
@@ -178,7 +184,7 @@ function Cartas() {
     <>
       <H>Tarjetas Cosecha (24)</H>
       <P>Eventos positivos del campo: crédito BFA, premios, bonos, exportaciones exitosas. Generalmente dan dinero o avances. Algunas también cobran gastos esperables (insumos, fianzas, asesorías).</P>
-      <H>Tarjetas Riesgo (24)</H>
+      <H>Tarjetas de Imprevistos (24)</H>
       <P>Eventos imprevistos: sequías, plagas, heladas, multas, fluctuaciones de mercado. Generalmente cobran o te mueven a posiciones desfavorables. Algunas dan respiros (subsidios, restructuraciones).</P>
       <H>Modo Educativo</H>
       <P>Si activaste el modo educativo en el lobby, las cartas también disparan mini-quizes con explicaciones financieras del BFA. Aprendés mientras jugás.</P>
@@ -197,6 +203,7 @@ function Subasta() {
         'Puja mínima inicial: ƒ10.',
         'Cada nueva puja supera a la anterior por al menos ƒ10.',
         'Cuando todos pasan, el último que pujó se queda con la propiedad pagando lo ofrecido.',
+        'Si solo queda un participante, su primera oferta gana.',
         'Si nadie puja, la propiedad queda libre y disponible para futuras visitas.',
       ]}/>
     </>
@@ -224,13 +231,14 @@ function Victoria() {
   return (
     <>
       <H>🏆 Cómo se gana</H>
-      <P>Hay dos condiciones de victoria:</P>
+      <P>Se gana de cualquiera de estas formas:</P>
       <L items={[
-        'Patrimonio neto ≥ ƒ5,000: tu balance + valor de propiedades + mejoras. Gana al final de tu turno.',
+        'Patrimonio neto ≥ ƒ5,000: tu balance + valor de propiedades + mejoras. Se revisa al terminar cada turno.',
         'Último en pie: todos los demás quebraron.',
+        'Límite de turnos (opcional, se elige al crear la partida): cuando cada jugador completó sus turnos gana quien tenga más patrimonio; en empate, quien tenga más efectivo.',
       ]}/>
       <H>Quiebra (bancarrota)</H>
-      <P>Si debés más de lo que tenés y no podés cubrirlo:</P>
+      <P>Si no te alcanza el efectivo para pagar, primero juntá el dinero: vendé mejoras (50 % de su costo) o hipotecá propiedades (50 % de su precio). Solo quebrás si ni así llegás a cubrir la deuda:</P>
       <L items={[
         'Si la deuda es con otro jugador (renta): tus propiedades pasan a ese acreedor, que también recibe el 50% del costo de tus mejoras como reembolso.',
         'Si la deuda es con el Banco (impuesto, carta): tus propiedades vuelven al Banco libres para comprar; tus mejoras se pierden.',

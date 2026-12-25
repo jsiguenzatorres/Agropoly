@@ -5,6 +5,7 @@ import { RouterProvider, createBrowserRouter } from 'react-router-dom'
 import { initSentry } from './lib/sentry'
 import './lib/speech'   // initialize __speech debug global
 import { InstallPromptBanner } from './components/ui/InstallPromptBanner'
+import './fonts'
 import './index.css'
 
 initSentry()

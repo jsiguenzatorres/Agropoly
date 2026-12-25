@@ -15,7 +15,7 @@ export const BOARD_DATA: BoardSpace[] = [
 
   // ── GRUPO 1: OCCIDENTE II (celeste #009FDF) — ×3 ─────
   { id: 6,  type: 'prop',    group: 1,  name: 'Agencia Chalchuapa',        price: 100, rents: [6,30,90,270,400,550],  hcost: 50 },
-  { id: 7,  type: 'riesgo',  group: -1, name: 'Tarjeta Riesgo',            price: 0,   rents: [0,0,0,0,0,0], hcost: 0 },
+  { id: 7,  type: 'riesgo',  group: -1, name: 'Imprevistos',               price: 0,   rents: [0,0,0,0,0,0], hcost: 0 },
   { id: 8,  type: 'prop',    group: 1,  name: 'Agencia Metapán',           price: 100, rents: [6,30,90,270,400,550],  hcost: 50 },
   { id: 9,  type: 'prop',    group: 1,  name: 'Agencia Sonsonate',         price: 120, rents: [8,40,100,300,450,600], hcost: 50 },
 
@@ -45,7 +45,7 @@ export const BOARD_DATA: BoardSpace[] = [
 
   // ── GRUPO 4: ORIENTE I (rojo #C0392B) — ×3 ──────────
   { id: 21, type: 'prop',    group: 4,  name: 'Agencia Usulután',          price: 220, rents: [18,90,250,700,875,1050], hcost: 150 },
-  { id: 22, type: 'riesgo',  group: -1, name: 'Tarjeta Riesgo',            price: 0,   rents: [0,0,0,0,0,0], hcost: 0 },
+  { id: 22, type: 'riesgo',  group: -1, name: 'Imprevistos',               price: 0,   rents: [0,0,0,0,0,0], hcost: 0 },
   { id: 23, type: 'prop',    group: 4,  name: 'Agencia Jucuapa',           price: 220, rents: [18,90,250,700,875,1050], hcost: 150 },
   { id: 24, type: 'prop',    group: 4,  name: 'Agencia Berlín',            price: 240, rents: [20,100,300,750,925,1100], hcost: 150 },
 
@@ -74,7 +74,7 @@ export const BOARD_DATA: BoardSpace[] = [
   { id: 35, type: 'station', group: -1, name: 'Canal BFA Gran S.S.',       price: 200, rents: [25,50,100,200,0,0],   hcost: 0 },
 
   // ── RIESGO 36 ─────────────────────────────────────────
-  { id: 36, type: 'riesgo',  group: -1, name: 'Tarjeta Riesgo',            price: 0,   rents: [0,0,0,0,0,0], hcost: 0 },
+  { id: 36, type: 'riesgo',  group: -1, name: 'Imprevistos',               price: 0,   rents: [0,0,0,0,0,0], hcost: 0 },
 
   // ── GRUPO 7: CASA MATRIZ (azul marino #00297A) — ×2 ──
   { id: 37, type: 'prop',    group: 7,  name: 'Agencia Centro Histórico',  price: 350, rents: [35,175,500,1100,1300,1500], hcost: 200 },
@@ -87,6 +87,7 @@ export const STARTING_BALANCE = 1500
 export const GO_AMOUNT = 200
 export const JAIL_POSITION = 10
 export const JAIL_FINE = 50
+export const TURN_LIMITS = [10, 20, 30] as const   // turnos por jugador que se ofrecen al crear la partida
 export const MAX_JAIL_TURNS = 3
 export const MAX_BUILDINGS = 4
 export const HOTEL_LEVEL = 5
@@ -108,8 +109,4 @@ export const CLIMATE_INFO: Record<ClimateFace, { emoji: string; label: string; m
   lluvia:   { emoji: '🌧',  label: 'Lluvia',   multiplier: 1.5  },
   tormenta: { emoji: '⛈',  label: 'Tormenta', multiplier: 0.5  },
   arcoiris: { emoji: '🌈', label: 'Arcoíris', multiplier: 2.0  },
-}
-
-export function rollClimate(): ClimateFace {
-  return CLIMATE_FACES[Math.floor(Math.random() * CLIMATE_FACES.length)]
 }

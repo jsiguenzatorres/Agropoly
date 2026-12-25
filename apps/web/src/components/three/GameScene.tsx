@@ -25,6 +25,7 @@ import {
   facingRotation,
 } from './LivingScene'
 import { useTravelStore } from '../../store/travelStore'
+import { usePresentationStore } from '../../store/presentationStore'
 
 // ─── Colors ───────────────────────────────────────────────────────────────────
 
@@ -291,15 +292,26 @@ function TokenShape({ tokenId, color, tailRef }: { tokenId: string; color: strin
         </group>
       )
     case 'milpa':
+      // Mata de maíz: caña, dos hojas, espiga dorada y elote
       return (
         <group>
           <mesh>
-            <coneGeometry args={[0.12, 0.32, 8]} />
-            <meshStandardMaterial color={color} roughness={0.3} metalness={0.2} emissive={color} emissiveIntensity={0.15} />
+            <cylinderGeometry args={[0.04, 0.055, 0.34, 8]} />
+            <meshStandardMaterial color={color} roughness={0.5} emissive={color} emissiveIntensity={0.15} />
           </mesh>
-          <mesh position={[0, -0.18, 0]}>
-            <cylinderGeometry args={[0.04, 0.04, 0.08, 6]} />
-            <meshStandardMaterial color="#5D8A3C" roughness={0.6} />
+          {[-1, 1].map(k => (
+            <mesh key={k} position={[k * 0.11, -0.02 + k * 0.03, 0]} rotation={[0, 0, k * -0.95]} scale={[0.28, 1, 0.18]}>
+              <sphereGeometry args={[0.14, 8, 8]} />
+              <meshStandardMaterial color="#3E9B3A" roughness={0.6} />
+            </mesh>
+          ))}
+          <mesh position={[0, 0.23, 0]}>
+            <coneGeometry args={[0.06, 0.13, 6]} />
+            <meshStandardMaterial color="#F2C230" emissive="#F2C230" emissiveIntensity={0.25} />
+          </mesh>
+          <mesh position={[0.06, 0.03, 0.04]} rotation={[0, 0, -0.45]} scale={[0.5, 1, 0.5]}>
+            <sphereGeometry args={[0.085, 8, 8]} />
+            <meshStandardMaterial color="#FFD43B" roughness={0.4} />
           </mesh>
         </group>
       )
@@ -405,6 +417,10 @@ function AnimatedPlayerToken({ playerIndex, living }: { playerIndex: number; liv
   const shapeRef   = useRef<Mesh>(null)
   const tailRef    = useRef<Group>(null)
 
+  const busyKey = `walk:${playerIndex}`
+  const setBusy = usePresentationStore(s => s.setBusy)
+  useEffect(() => () => setBusy(`walk:${playerIndex}`, false), [playerIndex, setBusy])
+
   // Reset visual pos when new game starts
   useEffect(() => {
     setVisualPos(0); stepQueue.current = []; lastTarget.current = 0; lastDiceRef.current = null
@@ -426,6 +442,7 @@ function AnimatedPlayerToken({ playerIndex, living }: { playerIndex: number; liv
     const delay = diceJustRolled ? DICE_SETTLE_MS : 0
 
     setMoving(true)
+    setBusy(busyKey, true)
     const t = setTimeout(() => {
       stepQueue.current = steps
       stepTimer.current = 0
@@ -437,7 +454,8 @@ function AnimatedPlayerToken({ playerIndex, living }: { playerIndex: number; liv
     if (!groupRef.current || !player) return
 
     // Step animation
-    if (stepQueue.current.length > 0 && !useTravelStore.getState().active) {
+    if (stepQueue.current.length > 0 && !useTravelStore.getState().active
+        && !usePresentationStore.getState().busy.includes('dice')) {
       stepTimer.current += delta
       if (stepTimer.current >= STEP_INTERVAL) {
         stepTimer.current -= STEP_INTERVAL
@@ -446,6 +464,7 @@ function AnimatedPlayerToken({ playerIndex, living }: { playerIndex: number; liv
         sfx.step()
         if (stepQueue.current.length === 0) {
           setMoving(false)
+          setBusy(busyKey, false)
           // Toma corta de cámara al caer en Riesgo (4.5); las compras la piden desde PurchaseStamp.
           if (BOARD_DATA[next]?.type === 'riesgo') {
             const p = getBoardPosition(next)
