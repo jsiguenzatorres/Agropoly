@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { RulesModal } from '../components/ui/RulesModal'
+import { ShareGame } from '../components/ui/ShareGame'
 
 // Cinematic intro sequence — CSS-only staggered reveal.
 // Total intro time: ~3.5s before the user can act. Click anywhere to skip.
@@ -71,6 +72,7 @@ export function Component() {
   const navigate = useNavigate()
   const [phase, setPhase] = useState<0 | 1 | 2 | 3 | 4>(0)
   const [showRules, setShowRules] = useState(false)
+  const [sharing, setSharing] = useState(false)
 
   useEffect(() => {
     const t1 = setTimeout(() => setPhase(1), 200)   // gold flash
@@ -156,6 +158,7 @@ export function Component() {
               { label: 'Nueva Partida',     gold: true,  onClick: () => navigate('/lobby') },
               { label: '🎓 Aprende Educación Financiera BFA', gold: false, onClick: () => navigate('/aprende') },
               { label: '📖 Cómo Jugar',     gold: false, onClick: () => setShowRules(true) },
+              { label: '📤 Compartir el juego', gold: false, onClick: () => setSharing(true) },
               { label: '🌽 Reto del Día', gold: false, onClick: () => navigate('/reto') },
               { label: '🌾 Historias del Campo', gold: false, onClick: () => navigate('/historias') },
               { label: '🏆 Leaderboard',    gold: false, onClick: () => navigate('/leaderboard') },
@@ -195,6 +198,7 @@ export function Component() {
       </div>
 
       {showRules && <RulesModal onClose={() => setShowRules(false)} />}
+      {sharing && <ShareGame onClose={() => setSharing(false)} />}
     </div>
   )
 }

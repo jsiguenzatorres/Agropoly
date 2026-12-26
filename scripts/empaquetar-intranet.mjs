@@ -100,6 +100,7 @@ writeFileSync(join(out, 'LEEME.txt'), '﻿' + text([
   '   Desde otras de la red: http://NOMBRE-O-IP-DE-ESA-COMPUTADORA:2567',
   '',
   'Las demás computadoras solo necesitan el navegador (Edge o Chrome); no se instala nada.',
+  'La dirección para pasarles sale en el menú del juego, con el botón «Compartir el juego».',
   'Para que puedan entrar, el área de TI debe permitir el puerto 2567 en el firewall de la',
   'computadora que tiene el juego.',
   '',
