@@ -2,7 +2,9 @@
 // carreta las casillas reales de la tirada antes de que la ficha se mueva.
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { BOARD_DATA } from '@agropoly/game-engine'
-import { useActiveGame, useActiveGameId, useActiveLastDice } from '../../store/GameModeContext'
+import { useActiveGame, useActiveGameId, useActiveLastDice, useGameMode } from '../../store/GameModeContext'
+import { useMultiplayerStore } from '../../store/multiplayerStore'
+import { scenesOn } from '../../scenes/when'
 import { useTravelStore } from '../../store/travelStore'
 import { ownerTag } from '../../lib/announcements'
 
@@ -31,7 +33,7 @@ function path(from: number, to: number): number[] {
 }
 
 type Trip = {
-  key: number; route: number[]; tokenId: string; name: string
+  key: number; route: number[]; tokenId: string; name: string; quick: boolean
   owners: Record<number, { text: string; own: boolean }>
 } & ReturnType<typeof ambiance>
 
@@ -39,6 +41,8 @@ export function TravelCinematic() {
   const game = useActiveGame()
   const gameId = useActiveGameId()
   const lastDice = useActiveLastDice()
+  const mode = useGameMode()
+  const mySessionId = useMultiplayerStore(s => s.mySessionId)
   const setActive = useTravelStore(s => s.setActive)
   const positions = useRef<Record<string, number>>({})
   const seenDice = useRef<unknown>(null)
@@ -68,13 +72,16 @@ export function TravelCinematic() {
       positions.current[p.id] = p.position
       if (newGame || prev === undefined || prev === p.position || p.isAI) continue
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) continue
+      // A mi ficha, la tormenta y los imprevistos los cuenta su escena: la carreta no la repite ni la alarga
+      const mine = scenesOn() && (mode === 'solo' || p.id === mySessionId)
+      if (mine && p.jailed) continue
       // Al pasar se ve de quién es cada casilla, sin narrarlo
       const owners: Trip['owners'] = {}
       for (const space of game.board) {
         const tag = ownerTag(space, game.players, p.id)
         if (tag) owners[space.id] = tag
       }
-      const next = { key: Date.now(), route: path(prev, p.position), tokenId: p.tokenId, name: p.name, owners, ...ambiance(p.position, game.climate) }
+      const next = { key: Date.now(), route: path(prev, p.position), tokenId: p.tokenId, name: p.name, owners, quick: mine && BOARD_DATA[p.position].type === 'riesgo', ...ambiance(p.position, game.climate) }
       window.clearTimeout(timer.current)
       setActive(true)
       timer.current = window.setTimeout(() => setTrip(next), rolled ? DICE_SETTLE_MS : 0)
@@ -89,7 +96,7 @@ export function TravelCinematic() {
       <Suspense fallback={null}>
         <BoardCinematicScene
           key={trip.key} route={trip.route} tokenId={trip.tokenId} playerName={trip.name}
-          theme={trip.theme} storm={trip.storm} rainbow={trip.rainbow} owners={trip.owners} onDone={finish}
+          theme={trip.theme} storm={trip.storm} rainbow={trip.rainbow} quick={trip.quick} owners={trip.owners} onDone={finish}
         />
       </Suspense>
       <button

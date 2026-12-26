@@ -309,7 +309,8 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
   // SFX on game over + persist solo session to server
   useEffect(() => {
     if (pending !== 'game_over') return
-    sfx.win()
+    // Si viene la escena del final, el sonido lo pone ella
+    window.setTimeout(() => { if (!usePresentationStore.getState().busy.includes('scene')) sfx.win() }, 0)
     if (mode === 'solo') {
       const s = useGameStore.getState()
       if (s.game && s.sessionId) {
@@ -436,7 +437,7 @@ export function GameHUD({ mode = 'solo' }: { mode?: 'solo' | 'multi' }) {
               </span>
             )}
             <span className="text-bfa-cream/70 whitespace-nowrap">ƒ<AnimatedFomentos value={p.balance} /></span>
-            {p.jailed && <span title="En Emergencia">🔒</span>}
+            {p.jailed && <span title="En la banca: espera a que pase la Emergencia Climática" data-testid="on-bench">🪑</span>}
             {mode === 'multi' && absentIds.includes(p.id) && <span title="Sin conexión: el piloto juega por él" data-testid="absent-badge">📵</span>}
           </div>
         )})}

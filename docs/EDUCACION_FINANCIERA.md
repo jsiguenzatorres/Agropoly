@@ -292,6 +292,19 @@ Un grupo de 20 a 30 jóvenes y uno de empleados, con facilitador. Comparar las p
 
 Orden recomendado: E42 y E43 antes que E44. Es más barato corregir 7 juegos que 18.
 
+### Fase 5 — Escenas cortas *(textos por validar con el BFA)*
+
+Animaciones breves, con la figura de quien juega como protagonista y una idea para llevar. No cambian reglas ni regalan dinero. Las ve solo la persona a quien le pasa, se saltan con un toque y no salen con «reducir movimiento» ni con las animaciones apagadas.
+
+| # | Tarea | Modelo | Estado |
+|---|---|---|---|
+| E60 | Reproductor con cámara (`web/src/scenes/`), Emergencia Climática e Imprevistos. La segunda vez en la misma partida sale solo el remate. | Opus | Hecha |
+| E61 | La banca: quien pierde turnos espera sentado, en la escena y en el tablero, viendo jugar a los demás. | Opus | Hecha |
+| E62 | Final de quien gana (la gran cosecha) y de quien no gana (el respaldo del BFA). La idea por practicar queda como semilla y brota al empezar la próxima partida. | Opus | Hecha |
+| E63 | El BFA valida los textos. El respaldo dice «en el juego» para que nadie lo lea como un crédito prometido. | — | Pendiente del BFA |
+| E64 | Las otras 7 casillas: Inicio, Tarjeta Cosecha, Impuesto Agrario, Impuesto de Lujo, Canal BFA, Servicio BFA Agrícola y Feria del Campo, sobre el patrón de `imprevistos.ts`. | Sonnet | Propuesta |
+| E65 | Pruebas de esas 7 y ajustes de texto. | Haiku | Propuesta |
+
 ## 8. Lo que no recomiendo
 
 - **Más preguntas sueltas.** Interrumpen y no cambian cómo se juega. El reto diario ya cubre ese espacio.

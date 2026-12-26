@@ -17,6 +17,7 @@ export type Theme = 'campo' | 'feria' | 'invierno'
 const K = 3.6                      // escala: 1 casilla del tablero ≈ 3.2 unidades
 const INTRO_S = 1.1
 const OUTRO_S = 1.9
+const QUICK_OUTRO_S = 0.45         // cuando enseguida viene una escena de la casilla
 // tiradas largas avanzan más rápido: el recorrido nunca pasa de ~4.5 s
 const stepTime = (steps: number) => Math.min(0.55, 4.5 / steps)
 
@@ -27,7 +28,7 @@ const LOOK = {
   invierno: { sky: '#53677F', fog: '#6F8398', table: '#2F5F4C', sun: '#C8D8FF', sunI: 1.0, hemiI: 1.2, bloom: 0.5, lamp: 0.4 },
 }
 
-const duration = (route: number[]) => INTRO_S + (route.length - 1) * stepTime(route.length - 1) + OUTRO_S
+const duration = (route: number[], outro: number) => INTRO_S + (route.length - 1) * stepTime(route.length - 1) + outro
 
 const clamp01 = (x: number) => Math.min(Math.max(x, 0), 1)
 const smooth = (x: number) => { const c = clamp01(x); return c * c * (3 - 2 * c) }
@@ -265,9 +266,9 @@ function Confetti({ at, start, time }: { at: Vector3; start: number; time: Time 
 
 // ─── Director de cámara ──────────────────────────────────────────────────────
 
-interface Props { route: number[]; tokenId: string; playerName: string; theme: Theme; storm?: boolean; rainbow?: boolean; owners?: Record<number, { text: string; own: boolean }>; onDone: () => void }
+interface Props { route: number[]; tokenId: string; playerName: string; theme: Theme; storm?: boolean; rainbow?: boolean; owners?: Record<number, { text: string; own: boolean }>; quick?: boolean; onDone: () => void }
 
-function World({ route, tokenId, theme, storm, rainbow, onDone, onTile }: Props & { onTile: (i: number) => void }) {
+function World({ route, tokenId, theme, storm, rainbow, quick, onDone, onTile }: Props & { onTile: (i: number) => void }) {
   const rider = useRef<Group>(null)
   const time = useRef(0)
   const progress = useRef(0)
@@ -278,6 +279,7 @@ function World({ route, tokenId, theme, storm, rainbow, onDone, onTile }: Props 
   const size = useThree(s => s.size)
   const frames = useMemo(() => route.map(frame), [route])
   const steps = route.length - 1
+  const outro = quick ? QUICK_OUTRO_S : OUTRO_S
 
   useFrame(({ camera }, delta) => {
     time.current += Math.min(delta, 0.05)
@@ -320,7 +322,7 @@ function World({ route, tokenId, theme, storm, rainbow, onDone, onTile }: Props 
 
     const n = Math.round(p)
     if (n !== tile.current) { tile.current = n; onTile(n); sfx.step() }
-    if (!done.current && t > duration(route)) { done.current = true; onDone() }
+    if (!done.current && t > duration(route, outro)) { done.current = true; onDone() }
   })
 
   const l = LOOK[theme]

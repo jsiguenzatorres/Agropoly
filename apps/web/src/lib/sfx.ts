@@ -180,3 +180,5 @@ const rawSfx = {
 
 // Cada sonido varía un poco en tono/volumen y dispara su vibración (si existe patrón).
 export const sfx = wrapSfx(rawSfx, { onPlay: name => { playHaptic(name) } })
+
+export type SfxName = keyof typeof rawSfx

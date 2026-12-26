@@ -17,6 +17,7 @@ import { Confetti } from './Confetti'
 import { PlayerLedger } from './PlayerLedger'
 import { LearningReport } from './LearningReport'
 import { RIGHTS_LINE } from '../../lib/rights'
+import { usePresentationStore } from '../../store/presentationStore'
 
 
 const VICTORY_KEYFRAMES = `
@@ -78,14 +79,19 @@ export function VictoryScreen({ mode }: { mode: 'solo' | 'multi' }) {
 
   const isOver = pending === 'game_over' && !!game
 
+  // Antes del resultado se ve la escena del final (la cosecha o el respaldo)
+  const inScene = usePresentationStore(s => s.busy.includes('scene'))
+  const [ready, setReady] = useState(false)
   const [show, setShow] = useState(false)
   const [sharing, setSharing] = useState(false)
   const [shareMsg, setShareMsg] = useState('')
   useEffect(() => {
-    if (!isOver) { setShow(false); return }
-    const t = setTimeout(() => setShow(true), 50)
-    return () => clearTimeout(t)
-  }, [isOver])
+    if (!isOver) { setReady(false); setShow(false); return }
+    if (inScene) return
+    const t = setTimeout(() => setReady(true), 50)
+    const t2 = setTimeout(() => setShow(true), 100)
+    return () => { clearTimeout(t); clearTimeout(t2) }
+  }, [isOver, inScene])
 
   // Record local stats for adaptive onboarding (solo mode only; multi handled server-side)
   const myId = useMultiplayerStore.getState().mySessionId
@@ -134,11 +140,14 @@ export function VictoryScreen({ mode }: { mode: 'solo' | 'multi' }) {
     return computeStats(game.players, game.board, game.winner ?? null)
   }, [game])
 
-  if (!isOver || !game) return null
+  if (!isOver || !game || !ready) return null
   const winner = stats.find(s => s.isWinner) ?? stats[0]
   // Ganó por límite de turnos: nadie llegó a la meta y todavía quedaban varios en juego
   const byTurnLimit = !!game.turnLimit && (game.round ?? 1) >= game.turnLimit
     && !!winner && winner.netWorth < WEALTH_VICTORY && game.players.filter(p => !p.bankrupt).length > 1
+
+  const mine = mode === 'solo' ? game.players.find(p => !p.isAI) : isSpectator ? undefined : game.players.find(p => p.id === myId)
+  const seeded = !!mine && mine.id !== game.winner
 
   // Tarjeta de resultado: se dibuja en el navegador y se comparte con la hoja nativa
   // (WhatsApp, etc.). Sin soporte, se descarga la imagen y se copia el texto.
@@ -265,6 +274,16 @@ export function VictoryScreen({ mode }: { mode: 'solo' | 'multi' }) {
               <PlayerLedger key={s.player.id} player={s.player} board={game.board} place={i + 1} isWinner={s.isWinner} />
             ))}
           </div>
+
+          {/* Quien no ganó tiene su semilla sembrada para la próxima */}
+          {seeded && (
+            <p data-testid="seed-waiting" style={{
+              margin: 0, padding: '10px 12px', textAlign: 'center', fontSize: '13px', fontWeight: 700, color: '#CFEFA0',
+              background: 'rgba(141,184,42,0.14)', border: '1px solid rgba(141,184,42,0.4)', borderRadius: '10px',
+            }}>
+              🌱 Tu semilla ya está sembrada: te espera en la próxima partida.
+            </p>
+          )}
 
           {/* Cierre educativo: lo que decidió quien juega y lo que se lleva a casa */}
           {game.educationalMode && !(mode === 'multi' && isSpectator) && <LearningReport mode={mode} />}

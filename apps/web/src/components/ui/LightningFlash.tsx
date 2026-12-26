@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useGameSource } from '../../store/useGameSource'
 import { shakeScreen } from '../../store/shakeStore'
 import { prefersReducedMotion } from '../../lib/device-tier'
+import { scenesOn } from '../../scenes/when'
 
 const KEYFRAMES = `
 @keyframes lightning-flash {
@@ -17,7 +18,7 @@ const KEYFRAMES = `
 `
 
 export function LightningFlash({ mode }: { mode: 'solo' | 'multi' }) {
-  const game = useGameSource(mode).game
+  const { game, mySessionId } = useGameSource(mode)
   const prevJailed = useRef<Set<string>>(new Set())
   const [flashKey, setFlashKey] = useState(0)
 
@@ -25,7 +26,9 @@ export function LightningFlash({ mode }: { mode: 'solo' | 'multi' }) {
     if (!game) return
     const currentJailed = new Set(game.players.filter(p => p.jailed).map(p => p.id))
     let newJail = false
-    currentJailed.forEach(id => { if (!prevJailed.current.has(id)) newJail = true })
+    // La tormenta de mi ficha se ve en su propia escena
+    const isMine = (id: string) => mode === 'multi' ? id === mySessionId : !game.players.find(p => p.id === id)?.isAI
+    currentJailed.forEach(id => { if (!prevJailed.current.has(id) && !(scenesOn() && isMine(id))) newJail = true })
     prevJailed.current = currentJailed
     // Con "reducir movimiento" no hay destello (varios parpadeos seguidos) ni sacudida
     if (newJail && !prefersReducedMotion()) {

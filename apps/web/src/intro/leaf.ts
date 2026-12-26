@@ -22,10 +22,17 @@ const ARROW: Pt[] = [...HEAD, ...LOWER, [40, 499], ...[...UPPER].reverse()]
 const SHADE: Pt[] = [...LOWER, ...LOWER.map(([x, y], i): Pt => [x + 34 * Math.sin(Math.PI * i / (LOWER.length - 1)), y + 10 * Math.sin(Math.PI * i / (LOWER.length - 1))]).reverse()]
 
 const toPath = (p: readonly Pt[]) => 'M' + p.map(q => `${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join('L') + 'Z'
-const FLAT = {
+/** La hoja plana en trazos, para dibujarla también fuera del lienzo. */
+export const FLAT = {
   orange: toPath(orangeHalf(40)), green: toPath(greenHalf(40)), arrow: toPath(ARROW), shade: toPath(SHADE),
   body: toPath([[0, 502], ...topLeft(40), ...bottomRight(40)]), upper: toPath([[0, 502], ...topLeft(40)]), lower: toPath([[502, 0], ...bottomRight(40), [0, 502]]),
 }
+
+/** Contorno de la hoja, centrado y de lado 1: sirve de ventana para abrir y cerrar escenas. */
+export const LEAF_OUTLINE = ([[0, 502], ...topLeft(12), ...bottomRight(12)] as Pt[]).map(([x, y]): Pt => [x / LEAF - .5, y / LEAF - .5])
+
+/** La flecha del logo, en la misma medida que el contorno. */
+export const LEAF_ARROW = ARROW.map(([x, y]): Pt => [x / LEAF - .5, y / LEAF - .5])
 
 const upright = (from: string, to: string) => { const c = g.createLinearGradient(0, 0, 0, LEAF); c.addColorStop(0, from); c.addColorStop(.72, to); return c }
 

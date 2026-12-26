@@ -32,6 +32,8 @@ import { setMeasuredLow } from '../lib/device-tier'
 import { track } from '../lib/analytics'
 import { prefetchVoices } from '../lib/voice-player'
 import { TravelCinematic } from '../components/ui/TravelCinematic'
+import { SceneDirector } from '../components/ui/SceneDirector'
+import { SeedCard } from '../components/ui/SeedCard'
 import { AuctionStage } from '../components/ui/AuctionStage'
 import { TurnAnnouncer } from '../components/ui/TurnAnnouncer'
 import { usePresentationStore } from '../store/presentationStore'
@@ -127,6 +129,11 @@ export function Component() {
   const lastIntroGameId = useRef<number>(-1)
   const [showIntro, setShowIntro] = useState(false)
   const [introDone, setIntroDone] = useState(false)
+  // La semilla de la partida anterior: jugando solo sale tras la historia; en línea, al arrancar la partida
+  const [seedDone, setSeedDone] = useState(false)
+  const endSeed = useCallback(() => setSeedDone(true), [])
+  const over = !!game?.winner
+  useEffect(() => { if (over) setSeedDone(false) }, [over])   // con la revancha vuelve a salir
   useEffect(() => {
     if (!game) return
     const id = mode === 'solo' ? soloGameId : 0  // multi: only on join (no gameId equivalent yet)
@@ -198,7 +205,8 @@ export function Component() {
         <GameHUD mode={mode} />
         <MascotOverlay />
         <CoachCard mode={mode} />
-        {mode === 'solo' && introDone && <BeforeCheck />}
+        {!seedDone && !over && (mode === 'solo' ? introDone : (game.round ?? 1) === 1) && <SeedCard onClose={endSeed} />}
+        {mode === 'solo' && introDone && seedDone && <BeforeCheck />}
         <ActiveQuizModal />
         {mode === 'multi' && <ActiveTradeModal />}
         {mode === 'multi' && <ChatPanel />}
@@ -224,6 +232,7 @@ export function Component() {
           />
         )}
         <TravelCinematic />
+        <SceneDirector mode={mode} />
         <AuctionStage mode={mode} />
         <TurnAnnouncer mode={mode} />
         <VictoryScreen mode={mode} />

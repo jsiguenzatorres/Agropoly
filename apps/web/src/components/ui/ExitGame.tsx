@@ -61,6 +61,7 @@ export function ExitGame({ mode }: { mode: 'solo' | 'multi' }) {
                   : 'Se pierde el avance de esta partida.'
                 : 'Tus propiedades cambiaron de manos. Podés quedarte a ver cómo termina o empezar otra.'}
             </p>
+            {!asking && <p className="text-sm font-bold text-[#CFEFA0]">🌱 Tu semilla ya está sembrada: te espera en la próxima partida.</p>}
             {withReport && <LearningReport mode={mode} />}
             {asking ? (
               <>
