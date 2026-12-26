@@ -18,14 +18,39 @@ export function snapOf(game: GameState, meId: string, over: boolean, gameKey: st
 /** Partida nueva o revancha: lo ya visto deja de contar. */
 export const isNewGame = (prev: Snap | null, next: Snap) => !prev || prev.gameKey !== next.gameKey || (prev.over && !next.over)
 
-export function sceneFor(prev: Snap | null, next: Snap): SceneId | null {
+/** La escena propia de cada casilla; las propiedades y la cárcel de visita no tienen. */
+export function squareScene(position: number): SceneId | null {
+  const s = BOARD_DATA[position]
+  switch (s?.type) {
+    case 'riesgo': return 'imprevistos'
+    case 'go': return 'inicio'
+    case 'cosecha': return 'cosecha'
+    case 'tax': return /lujo/i.test(s.name) ? 'lujo' : 'agrario'
+    case 'station': return 'canal'
+    case 'utility': return /ganadero/i.test(s.name) ? 'ganadero' : 'agricola'
+    case 'free': return 'feria'
+    default: return null
+  }
+}
+
+/** Ninguna tarjeta retrocede más de esto: bajar más el número de casilla es haber dado la vuelta. */
+const MAX_BACK = 6
+
+/** La escena que toca por haber llegado a `to` desde `from`. Imprevistos se repite; las demás, una vez por partida. */
+export function moveScene(from: number, to: number, seen: ReadonlySet<SceneId>): SceneId | null {
+  if (from === to) return null
+  const here = squareScene(to)
+  if (here && (here === 'imprevistos' || !seen.has(here))) return here
+  return from - to > MAX_BACK && !seen.has('inicio') ? 'inicio' : null
+}
+
+export function sceneFor(prev: Snap | null, next: Snap, seen: ReadonlySet<SceneId> = new Set()): SceneId | null {
   if (!prev || isNewGame(prev, next)) return null   // al entrar o reconectarse no se repite lo que ya pasó
   if (next.over && !prev.over) return next.won ? 'gana' : prev.bankrupt ? null : 'apoyo'   // quien ya había quebrado ya vio su respaldo
   if (next.over) return null
   if (next.bankrupt) return prev.bankrupt ? null : 'apoyo'
   if (next.jailed) return !prev.jailed ? 'emergencia' : next.jailTurns > prev.jailTurns ? 'banca' : null
-  if (next.position !== prev.position && BOARD_DATA[next.position]?.type === 'riesgo') return 'imprevistos'
-  return null
+  return moveScene(prev.position, next.position, seen)
 }
 
 const ENDING = new Set<SceneId>(['gana', 'apoyo'])

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BOARD_DATA, type GameState, type Player, type TokenId } from '@agropoly/game-engine'
-import { enqueue, isBrief, isNewGame, sceneData, sceneFor, signName, type Queued, type Snap } from './scene-rules'
+import { enqueue, isBrief, isNewGame, moveScene, sceneData, sceneFor, signName, squareScene, type Queued, type Snap } from './scene-rules'
+import type { SceneId } from './types'
 
 const snap = (o: Partial<Snap> = {}): Snap => ({ gameKey: 1, position: 3, jailed: false, jailTurns: 0, bankrupt: false, over: false, won: false, ...o })
 
@@ -36,6 +37,31 @@ describe('qué escena toca', () => {
   it('revancha: cuenta como partida nueva', () => {
     expect(isNewGame(snap({ over: true }), snap())).toBe(true)
     expect(isNewGame(snap(), snap({ position: 9 }))).toBe(false)
+  })
+})
+
+describe('las escenas de las casillas', () => {
+  const none = new Set<SceneId>()
+  it('cada casilla especial tiene la suya', () => {
+    expect([0, 2, 4, 38, 5, 35, 12, 28, 20, 7].map(squareScene)).toEqual(['inicio', 'cosecha', 'agrario', 'lujo', 'canal', 'canal', 'agricola', 'ganadero', 'feria', 'imprevistos'])
+    expect([1, 10, 30, 39].map(squareScene)).toEqual([null, null, null, null])
+  })
+  it('una vez por partida, menos Imprevistos', () => {
+    const seen = new Set<SceneId>(['cosecha', 'imprevistos'])
+    expect(sceneFor(snap(), snap({ position: 17 }), seen)).toBeNull()
+    expect(sceneFor(snap(), snap({ position: 5 }), seen)).toBe('canal')
+    expect(sceneFor(snap(), snap({ position: 7 }), seen)).toBe('imprevistos')
+  })
+  it('Inicio: al caer o al dar la vuelta, sin contar los retrocesos de las tarjetas', () => {
+    expect(moveScene(33, 0, none)).toBe('inicio')
+    expect(moveScene(38, 3, none)).toBe('inicio')
+    expect(moveScene(7, 3, none)).toBeNull()
+    expect(moveScene(22, 19, none)).toBeNull()
+    expect(moveScene(38, 3, new Set<SceneId>(['inicio']))).toBeNull()
+  })
+  it('al dar la vuelta, primero la escena de donde cae; Inicio queda para la próxima', () => {
+    expect(moveScene(38, 5, none)).toBe('canal')
+    expect(moveScene(38, 5, new Set<SceneId>(['canal']))).toBe('inicio')
   })
 })
 

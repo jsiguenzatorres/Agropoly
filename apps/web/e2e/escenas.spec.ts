@@ -92,3 +92,33 @@ test('con «reducir movimiento» no hay escenas y el resultado sale directo', as
   await expect(page.getByTestId('scene')).toHaveCount(0)
   await expect(page.getByTestId('seed-waiting')).toBeVisible()
 })
+
+/** Lleva mi ficha a una casilla sin tirar los dados. */
+const land = (page: Page, position: number) => page.evaluate(async position => {
+  const path = '/src/store/gameStore.ts', { useGameStore } = await import(/* @vite-ignore */ path)
+  useGameStore.setState((s: { pending: string; game: { players: { isAI: boolean; position: number }[] } }) => { s.game.players.find(p => !p.isAI)!.position = position; s.pending = 'end' })
+}, position)
+
+test('cada casilla especial tiene su escena, una vez por partida, e Inicio al dar la vuelta', async ({ page }) => {
+  // Sin el recorrido en 3D de la carreta, por lo mismo que el tablero
+  await page.route('**/components/three/BoardCinematicScene.tsx*', r => r.fulfill({ contentType: 'application/javascript', body: 'export default ({ onDone }) => { setTimeout(onDone, 0); return null }' }))
+  await play(page)
+  const see = async (position: number, id: string) => {
+    await land(page, position)
+    await expect(scene(page, id)).toBeVisible({ timeout: 20_000 })
+    await scene(page, id).dispatchEvent('click')
+    await expect(page.getByTestId('scene')).toHaveCount(0)
+  }
+  await see(4, 'agrario')
+  await see(12, 'agricola')
+  await see(20, 'feria')
+  await land(page, 17)   // Tarjeta Cosecha: la primera vez
+  await expect(scene(page, 'cosecha')).toBeVisible({ timeout: 20_000 })
+  await scene(page, 'cosecha').dispatchEvent('click')
+  await land(page, 21)
+  await land(page, 17)   // la segunda vez ya no interrumpe
+  await page.waitForTimeout(1500)
+  await expect(page.getByTestId('scene')).toHaveCount(0)
+  await land(page, 39)
+  await see(3, 'inicio')   // dio la vuelta
+})

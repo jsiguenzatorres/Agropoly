@@ -7,7 +7,8 @@ import { useGameSource } from '../../store/useGameSource'
 import { sfx } from '../../lib/sfx'
 import { currentFx } from '../../lib/fx-settings'
 import { scaledCount } from '../../lib/fx-math'
-import { scenesOn } from '../../scenes/when'
+import { scenesOn, seen } from '../../scenes/when'
+import { moveScene } from '../../scenes/scene-rules'
 
 const KEYFRAMES = `
 @keyframes tile-fx-fall {
@@ -85,9 +86,9 @@ export function TileEffectFX({ mode }: Props) {
       if (prev !== undefined && prev !== p.position) {
         const space = BOARD_DATA[p.position]
         if (!space) return
-        // Estas dos casillas ya tienen su escena para quien cae en ellas
+        // Si a quien juega le toca una escena, la lluvia de figuritas sobra
         const mine = mode === 'multi' ? p.id === mySessionId : !p.isAI
-        if (mine && scenesOn() && (space.type === 'riesgo' || p.jailed)) return
+        if (mine && scenesOn() && (p.jailed || moveScene(prev, p.position, seen))) return
         const kind = (space.type === 'gotojail' ? 'jail' : space.type) as Burst['kind']
         if (!EMOJIS_BY_KIND[kind]) return
         const scale = currentFx().particleScale

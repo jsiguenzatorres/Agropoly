@@ -3,7 +3,9 @@ import type { Mood } from '../components/ui/TokenIcon'
 import type { SfxName } from '../lib/sfx'
 import type { Stage } from './stage'
 
-export type SceneId = 'emergencia' | 'banca' | 'imprevistos' | 'gana' | 'apoyo'
+export type SceneId =
+  | 'emergencia' | 'banca' | 'imprevistos' | 'gana' | 'apoyo'
+  | 'inicio' | 'cosecha' | 'agrario' | 'lujo' | 'canal' | 'agricola' | 'ganadero' | 'feria'
 
 /** Lo que la escena cuenta de la partida real. */
 export interface SceneData {
