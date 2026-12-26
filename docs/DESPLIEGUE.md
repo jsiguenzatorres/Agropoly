@@ -24,6 +24,8 @@ Deja en `dist-intranet/agropoly` una carpeta (unos 105 MB) con su propio `node.e
 
 Lo que TI tiene que permitir: ejecutar `node.exe` en ese equipo y abrir el puerto 2567 en su firewall. En los equipos de los empleados no se toca nada.
 
+**Pasar la dirección.** El menú del juego tiene el botón «Compartir el juego»: muestra la dirección para las demás computadoras, también si en el equipo que lo tiene está abierto como `localhost`.
+
 **Panel y certificado.** Sin certificado, el panel y el editor de historias solo se abren en la computadora que tiene el juego (`http://localhost:2567`): así la contraseña no viaja sin cifrar por la red. Jugar funciona desde cualquiera. Para abrirlos desde otras, TI entrega un certificado para el nombre de ese equipo: un `.pfx` (`TLS_PFX` y `TLS_PFX_PASSWORD`) o dos `.pem` (`TLS_CERT` y `TLS_KEY`), que se definen en `configuracion.txt`; la dirección pasa a ser `https://`. Si el programa se cae, `iniciar.bat` lo vuelve a arrancar.
 
 **Arranque al encender (opcional).** `arranque-automatico.bat`, abierto como administrador, crea una tarea de Windows que corre `iniciar.bat` sin ventana y sin que nadie inicie sesión. Usa la cuenta «Servicio local», que solo puede leer la carpeta y escribir en `datos/`. El registro queda en `datos/registro.txt`. El mismo archivo la quita.

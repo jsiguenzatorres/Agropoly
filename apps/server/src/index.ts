@@ -19,6 +19,7 @@ import sessionsRoutes    from './api/sessions'
 import analyticsRoutes   from './api/analytics'
 import historiasRoutes   from './api/historias'
 import roomsRoutes       from './api/rooms'
+import networkRoutes     from './api/network'
 import { GameRoom }      from './rooms/GameRoom'
 import { mountWeb }      from './lib/web-app'
 import { securityHeaders, guardMatchmaking } from './lib/http-guards'
@@ -54,6 +55,7 @@ app.route('/api/sessions',    sessionsRoutes)
 app.route('/api/analytics',   analyticsRoutes)
 app.route('/api/historias',   historiasRoutes)
 app.route('/api/rooms',       roomsRoutes)
+app.route('/api/network',     networkRoutes)
 
 // Si la web está compilada, este mismo servidor la entrega (ver docs/DESPLIEGUE.md)
 const WEB_DIST = process.env.WEB_DIST ?? '../web/dist'
