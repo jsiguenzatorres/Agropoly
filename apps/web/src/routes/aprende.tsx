@@ -5,6 +5,7 @@ import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { MaicitaSVG } from '../components/ui/MascotOverlay'
 import { MODULES, moduleAnchor } from '../lib/aprende'
+import { RIGHTS_LINE } from '../lib/rights'
 
 export function Component() {
   const { hash } = useLocation()
@@ -77,6 +78,7 @@ export function Component() {
         </nav>
         <p className="text-xs leading-snug text-bfa-cream/50">
           Resumen de los módulos publicados en bfa.gob.sv. Para cuentas, créditos, seguros y sus condiciones, consultá en tu agencia BFA.
+          <span className="mt-1 block">{RIGHTS_LINE}</span>
         </p>
       </div>
     </main>

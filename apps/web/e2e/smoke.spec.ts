@@ -39,3 +39,15 @@ test.describe('AGROPOLY BFA — smoke tests', () => {
     await expect(page.getByText(/Primer Propietario/)).toBeVisible()
   })
 })
+
+test('al saltar la introducción, el menú no vuelve a esconderse', async ({ page }) => {
+  await page.goto('/')
+  await page.getByText('click para saltar').click()
+  const start = page.getByRole('button', { name: 'Nueva Partida' })
+  await expect(start).toBeVisible()
+  // Lo que tardan los pasos de la introducción que quedaron pendientes
+  for (let i = 0; i < 8; i++) {
+    await page.waitForTimeout(300)
+    expect(await start.isVisible()).toBe(true)
+  }
+})

@@ -39,6 +39,11 @@ export function ShareGame({ onClose }: { onClose: () => void }) {
       role="dialog" aria-modal="true" aria-labelledby="share-title" onClick={onClose}
     >
       <div className="w-full max-w-sm my-auto p-5 flex flex-col gap-3 text-center rounded-2xl border border-white/10 bg-bfa-dark shadow-2xl" onClick={e => e.stopPropagation()}>
+        <img
+          src="/bfa/familia-bfa.webp" width={720} height={809}
+          alt="Jugando se aprende, ahorrando se cosecha. Educación Financiera BFA"
+          className="mx-auto h-auto w-[min(100%,32vh)] rounded-xl"
+        />
         <p id="share-title" className="font-display text-bfa-gold-500 text-lg">Compartir el juego</p>
 
         {loading && <p className="text-bfa-cream/70 text-sm">Buscando la dirección…</p>}

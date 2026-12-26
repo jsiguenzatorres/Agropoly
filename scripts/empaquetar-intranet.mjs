@@ -128,5 +128,10 @@ writeFileSync(join(out, 'LEEME.txt'), '﻿' + text([
   'RESPALDAR',
   'Los datos (partidas, marcador e historias) quedan en la carpeta datos. Para respaldarlos: cerrar',
   'el juego y copiar esa carpeta completa.',
+  '',
+  'DERECHOS',
+  '© 2026 Banco de Fomento Agropecuario (BFA). Todos los derechos reservados. AGROPOLY, BFA y sus',
+  'logotipos son marcas del Banco de Fomento Agropecuario. El aviso completo está en el menú del',
+  'juego, en «Derechos y marcas». Los componentes de terceros conservan sus propias licencias.',
 ]))
 console.log(`\nListo: ${out}`)
