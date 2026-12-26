@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { RulesModal } from '../components/ui/RulesModal'
 import { ShareGame } from '../components/ui/ShareGame'
 import { RightsNotice } from '../components/ui/RightsNotice'
 import { RIGHTS_LINE } from '../lib/rights'
+import { IntroCinematic } from '../intro/IntroCinematic'
+import { introWanted, markIntroSeen } from '../intro/intro-policy'
 
-// Cinematic intro sequence — CSS-only staggered reveal.
-// Total intro time: ~3.5s before the user can act. Click anywhere to skip.
+// Al abrir la aplicación se ve la introducción animada, que termina justo sobre el logo de esta pantalla.
+// Al volver al menú (o con «reducir movimiento») el menú aparece por pasos, en ~3 s. Un toque la salta.
 
 const KEYFRAMES = `
 @keyframes splash-glow {
@@ -66,14 +68,22 @@ function Particles() {
   )
 }
 
+const RISE = 'cubic-bezier(0.34,1.56,0.64,1)'
+
 export function Component() {
   const navigate = useNavigate()
   const [phase, setPhase] = useState<0 | 1 | 2 | 3 | 4>(0)
+  // playing: tapa todo · leaving: el menú ya está y caen las últimas hojas · off: terminó o no se mostró
+  const [intro, setIntro] = useState<'playing' | 'leaving' | 'off'>(() => (introWanted() ? 'playing' : 'off'))
+  const [landed, setLanded] = useState(false)
   const [showRules, setShowRules] = useState(false)
   const [sharing, setSharing] = useState(false)
   const [showRights, setShowRights] = useState(false)
+  const logoRef = useRef<HTMLImageElement>(null)
+  const playing = intro === 'playing'
 
   useEffect(() => {
+    if (playing) { markIntroSeen(); return }
     // Nunca hacia atrás: al saltar la introducción, el menú no debe volver a esconderse
     const reach = (n: 1 | 2 | 3 | 4) => setPhase(p => (p > n ? p : n))
     const t1 = setTimeout(() => reach(1), 200)   // gold flash
@@ -81,15 +91,23 @@ export function Component() {
     const t3 = setTimeout(() => reach(3), 1800)  // logo + tagline
     const t4 = setTimeout(() => reach(4), 3000)  // buttons
     return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); clearTimeout(t4) }
-  }, [])
+  }, [playing])
 
   const skipIntro = () => setPhase(4)
+  const onLand = useCallback(() => { setLanded(true); setPhase(4); setIntro('leaving') }, [])
+  const onEnd = useCallback(() => { setPhase(4); setIntro('off') }, [])
+  const replay = () => { setLanded(false); setPhase(0); window.scrollTo(0, 0); setIntro('playing') }
+
+  // Mientras corre la introducción todo ocupa ya su lugar, escondido, para que el logo no se mueva al llegar
+  const shows = (n: number) => playing || phase >= n
+  const rise = (seconds: number, delay = 0, ease = RISE) =>
+    playing ? { visibility: 'hidden' as const } : { animation: `splash-rise ${seconds}s ${ease} ${delay}s both` }
 
   return (
     <div
-      onClick={phase < 4 ? skipIntro : undefined}
+      onClick={!playing && phase < 4 ? skipIntro : undefined}
       className="min-h-screen py-8 bg-bfa-dark flex flex-col items-center justify-center relative overflow-hidden"
-      style={{ cursor: phase < 4 ? 'pointer' : 'default' }}
+      style={{ cursor: !playing && phase < 4 ? 'pointer' : 'default' }}
     >
       <style>{KEYFRAMES}</style>
 
@@ -111,19 +129,20 @@ export function Component() {
 
       <div className="relative z-10 flex flex-col items-center gap-6">
         {/* Phase 2 — el logo del BFA va dentro de la imagen de la portada */}
-        {phase >= 2 && (
+        {shows(2) && (
           <p
             className="text-bfa-gold-500/70 font-mono text-[10px] tracking-[4px] uppercase"
-            style={{ animation: 'splash-rise 0.7s cubic-bezier(0.34,1.56,0.64,1) both' }}
+            style={rise(0.7)}
           >
             Est. 1973 · El Salvador
           </p>
         )}
 
         {/* Logo — phase 3 */}
-        {phase >= 3 && (
-          <h1 style={{ animation: 'splash-rise 0.9s cubic-bezier(0.34,1.56,0.64,1) both' }}>
+        {shows(3) && (
+          <h1 style={landed ? undefined : rise(0.9)}>
             <img
+              ref={logoRef}
               src="/bfa/logo-agropoly.webp"
               alt="AGROPOLY y Educación Financiera, Banco de Fomento Agropecuario"
               width={1386} height={588}
@@ -133,17 +152,17 @@ export function Component() {
         )}
 
         {/* Tagline — phase 3 */}
-        {phase >= 3 && (
+        {shows(3) && (
           <p
             className="font-display italic text-bfa-cream/60 text-xl"
-            style={{ animation: 'splash-rise 0.9s cubic-bezier(0.34,1.56,0.64,1) 0.25s both' }}
+            style={rise(0.9, landed ? 0 : 0.25)}
           >
             Sembrando progreso desde 1973
           </p>
         )}
 
         {/* Buttons — phase 4, staggered */}
-        {phase >= 4 && (
+        {shows(4) && (
           <div className="flex flex-col gap-3 mt-4 w-72">
             {[
               { label: 'Nueva Partida',     gold: true,  onClick: () => navigate('/lobby') },
@@ -160,7 +179,7 @@ export function Component() {
                 key={b.label}
                 onClick={(e) => { e.stopPropagation(); b.onClick() }}
                 className={b.gold ? 'btn-gold text-center' : 'btn-secondary text-center'}
-                style={{ animation: `splash-rise 0.6s cubic-bezier(0.34,1.56,0.64,1) ${i * 0.1}s both` }}
+                style={rise(0.6, i * 0.1)}
               >
                 {b.label}
               </button>
@@ -169,26 +188,33 @@ export function Component() {
         )}
 
         {/* Footer hint */}
-        {phase >= 4 && (
+        {shows(4) && (
           <footer
             className="flex flex-col items-center gap-2 mt-8 px-6 text-center"
-            style={{ animation: 'splash-rise 0.5s ease-out 0.6s both' }}
+            style={rise(0.5, 0.6, 'ease-out')}
           >
             <p className="text-bfa-cream/30 text-xs font-mono tracking-widest">🌾 AGROPOLY BFA — VERSIÓN APEX</p>
             <p className="max-w-sm text-bfa-cream/60 text-xs leading-snug">{RIGHTS_LINE}</p>
-            <button type="button" onClick={() => setShowRights(true)} className="px-3 py-2 text-xs text-bfa-green-300 underline">
-              Derechos y marcas
-            </button>
+            <div className="flex flex-wrap justify-center">
+              <button type="button" onClick={() => setShowRights(true)} className="px-3 py-2 text-xs text-bfa-green-300 underline">
+                Derechos y marcas
+              </button>
+              <button type="button" onClick={replay} className="px-3 py-2 text-xs text-bfa-green-300 underline">
+                Ver la introducción
+              </button>
+            </div>
           </footer>
         )}
       </div>
 
       {/* Skip hint during intro */}
-      {phase < 4 && (
+      {!playing && phase < 4 && (
         <p className="absolute bottom-6 left-1/2 -translate-x-1/2 text-bfa-cream/30 text-xs font-mono tracking-widest">
           click para saltar
         </p>
       )}
+
+      {intro !== 'off' && <IntroCinematic logoRef={logoRef} onLand={onLand} onEnd={onEnd} />}
 
       {showRules && <RulesModal onClose={() => setShowRules(false)} />}
       {sharing && <ShareGame onClose={() => setSharing(false)} />}
