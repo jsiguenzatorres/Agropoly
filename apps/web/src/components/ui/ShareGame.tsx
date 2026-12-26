@@ -54,11 +54,13 @@ export function ShareGame({ onClose }: { onClose: () => void }) {
         {url && (
           <>
             <p className="text-bfa-cream/70 text-sm">Pasá esta dirección a quien quiera jugar:</p>
-            <input
-              readOnly value={url} data-testid="share-url" aria-label="Dirección del juego"
-              onFocus={e => e.currentTarget.select()}
-              className="w-full rounded-xl bg-black/40 border border-bfa-green-500/40 px-3 py-2 text-center font-mono text-sm text-bfa-cream"
-            />
+            {/* Se muestra entera (hay quien la copia a mano desde un proyector); un toque la selecciona */}
+            <p
+              data-testid="share-url"
+              className="select-all [overflow-wrap:anywhere] rounded-xl bg-black/40 border border-bfa-green-500/40 px-3 py-2 font-mono text-sm text-bfa-cream"
+            >
+              {url.slice(0, url.indexOf('//') + 2)}<wbr />{url.slice(url.indexOf('//') + 2)}
+            </p>
 
             <button type="button" autoFocus onClick={() => { void copyText(url).then(setCopied) }} className="btn-gold w-full">
               🔗 Copiar enlace
