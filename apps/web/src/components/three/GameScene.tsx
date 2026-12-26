@@ -11,7 +11,7 @@ import {
   useActiveGame, useActiveBoardSpace, useActivePlayers,
   useActiveCurrentIdx, useActiveGameId, useActiveSetMoving, useActiveLastDice,
 } from '../../store/GameModeContext'
-import { getBoardPosition, getBoardSide, getTokenOffset } from '../../lib/board-positions'
+import { BENCH, getBenchSeat, getBoardPosition, getBoardSide, getTokenOffset } from '../../lib/board-positions'
 import { sfx } from '../../lib/sfx'
 import { getTileTexture } from '../../lib/tile-texture'
 import { getCenterMapTexture } from '../../lib/es-map-texture'
@@ -25,6 +25,7 @@ import {
   facingRotation,
 } from './LivingScene'
 import { useTravelStore } from '../../store/travelStore'
+import { Bench } from './Bench'
 import { usePresentationStore } from '../../store/presentationStore'
 
 // ─── Colors ───────────────────────────────────────────────────────────────────
@@ -416,6 +417,7 @@ function AnimatedPlayerToken({ playerIndex, living }: { playerIndex: number; liv
   const lastDiceRef = useRef<string | null>(null)
   const shapeRef   = useRef<Mesh>(null)
   const tailRef    = useRef<Group>(null)
+  const seated     = useRef(0)   // 0 = parada en su casilla, 1 = sentada en la banca
 
   const busyKey = `walk:${playerIndex}`
   const setBusy = usePresentationStore(s => s.setBusy)
@@ -500,7 +502,25 @@ function AnimatedPlayerToken({ playerIndex, living }: { playerIndex: number; liv
         groupRef.current.position.y = 0.04
       }
     }
+    sitOnBench(groupRef.current, delta)
   })
+
+  /** Con turnos perdidos, la ficha salta a la banca y desde ahí sigue con la vista a quien juega. */
+  function sitOnBench(token: Group, delta: number) {
+    const goal = player?.jailed && visualPos === 10 && stepQueue.current.length === 0 ? 1 : 0
+    if (goal === 0 && seated.current === 0) return
+    const speed = delta * (living ? 1.7 : 100)
+    seated.current = goal > seated.current ? Math.min(1, seated.current + speed) : Math.max(0, seated.current - speed)
+    const u = seated.current * seated.current * (3 - 2 * seated.current)
+    const slot = game?.players.filter(p => p.jailed).findIndex(p => p.id === player?.id) ?? 0
+    const [sx, sz] = getBenchSeat(Math.max(0, slot)), [bx, , bz] = getBoardPosition(visualPos), [ox, oz] = getTokenOffset(playerIndex)
+    token.position.set(bx + ox + (sx - bx - ox) * u, token.position.y * (1 - u) + (BENCH.seat + 0.04) * u + Math.sin(u * Math.PI) * 0.7, bz + oz + (sz - bz - oz) * u)
+    const playing = game?.players[curIdx]
+    if (shapeRef.current && playing && playing.id !== player?.id) {
+      const [x, , z] = getBoardPosition(playing.position)
+      shapeRef.current.rotation.y += Math.atan2(x - sx, z - sz) * u
+    }
+  }
 
   function resetIdle() {
     const m = shapeRef.current
@@ -801,6 +821,7 @@ function Scene() {
       {game?.players.map((_, i) => (
         <AnimatedPlayerToken key={i} playerIndex={i} living={living} />
       ))}
+      <Bench />
       <LandingPulse />
       <Environment files="/hdri/forest_slope_1k.hdr" />
       <AmbientParticles />

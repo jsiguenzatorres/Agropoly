@@ -29,3 +29,11 @@ const STACK: [number, number][] = [
 export function getTokenOffset(playerIndex: number): [number, number] {
   return STACK[playerIndex % STACK.length]
 }
+
+// La banca: en la esquina de adentro, junto a Emergencia Climática. Mira hacia el centro, para ver jugar a los demás.
+export const BENCH = { x: -2.82, z: 2.7, turn: 0.6, seat: 0.24 }
+/** Dónde se sienta cada quien, el primero al centro y los demás a los lados. */
+export function getBenchSeat(slot: number): [number, number] {
+  const side = [0, -1, 1, -2, 2, -3][slot % 6] * 0.34
+  return [BENCH.x + Math.cos(BENCH.turn) * side, BENCH.z - Math.sin(BENCH.turn) * side]
+}

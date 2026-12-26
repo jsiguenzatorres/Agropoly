@@ -7,6 +7,7 @@ import { useGameSource } from '../../store/useGameSource'
 import { sfx } from '../../lib/sfx'
 import { currentFx } from '../../lib/fx-settings'
 import { scaledCount } from '../../lib/fx-math'
+import { scenesOn } from '../../scenes/when'
 
 const KEYFRAMES = `
 @keyframes tile-fx-fall {
@@ -71,7 +72,7 @@ function buildParticles(kind: Burst['kind'], scale: number): Particle[] {
 interface Props { mode: 'solo' | 'multi' }
 
 export function TileEffectFX({ mode }: Props) {
-  const game = useGameSource(mode).game
+  const { game, mySessionId } = useGameSource(mode)
   const [bursts, setBursts] = useState<Burst[]>([])
   const lastPos = useRef<Record<string, number>>({})
   const nextId = useRef(1)
@@ -80,9 +81,13 @@ export function TileEffectFX({ mode }: Props) {
     if (!game) return
     game.players.forEach(p => {
       const prev = lastPos.current[p.id]
+      lastPos.current[p.id] = p.position
       if (prev !== undefined && prev !== p.position) {
         const space = BOARD_DATA[p.position]
         if (!space) return
+        // Estas dos casillas ya tienen su escena para quien cae en ellas
+        const mine = mode === 'multi' ? p.id === mySessionId : !p.isAI
+        if (mine && scenesOn() && (space.type === 'riesgo' || p.jailed)) return
         const kind = (space.type === 'gotojail' ? 'jail' : space.type) as Burst['kind']
         if (!EMOJIS_BY_KIND[kind]) return
         const scale = currentFx().particleScale
@@ -95,7 +100,6 @@ export function TileEffectFX({ mode }: Props) {
         if (kind === 'go')       try { sfx.passGo() } catch { /* audio opcional */ }
         else if (kind === 'jail') try { sfx.bankruptcy() } catch { /* audio opcional */ }
       }
-      lastPos.current[p.id] = p.position
     })
   }, [game?.players.map(p => p.position).join(',')]) // eslint-disable-line react-hooks/exhaustive-deps
 
