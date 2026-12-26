@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { RulesModal } from '../components/ui/RulesModal'
 import { ShareGame } from '../components/ui/ShareGame'
+import { RightsNotice } from '../components/ui/RightsNotice'
+import { RIGHTS_LINE } from '../lib/rights'
 
 // Cinematic intro sequence — CSS-only staggered reveal.
 // Total intro time: ~3.5s before the user can act. Click anywhere to skip.
@@ -26,10 +28,6 @@ const KEYFRAMES = `
   10%  { opacity: 0.6; }
   90%  { opacity: 0.4; }
   100% { transform: translateY(-15vh) translateX(var(--px-to, 0)) rotate(360deg); opacity: 0; }
-}
-@keyframes splash-pulse-badge {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(245,197,24,0.3); }
-  50%      { box-shadow: 0 0 30px 4px rgba(245,197,24,0.15); }
 }
 `
 
@@ -73,12 +71,15 @@ export function Component() {
   const [phase, setPhase] = useState<0 | 1 | 2 | 3 | 4>(0)
   const [showRules, setShowRules] = useState(false)
   const [sharing, setSharing] = useState(false)
+  const [showRights, setShowRights] = useState(false)
 
   useEffect(() => {
-    const t1 = setTimeout(() => setPhase(1), 200)   // gold flash
-    const t2 = setTimeout(() => setPhase(2), 900)   // badge
-    const t3 = setTimeout(() => setPhase(3), 1800)  // logo + tagline
-    const t4 = setTimeout(() => setPhase(4), 3000)  // buttons
+    // Nunca hacia atrás: al saltar la introducción, el menú no debe volver a esconderse
+    const reach = (n: 1 | 2 | 3 | 4) => setPhase(p => (p > n ? p : n))
+    const t1 = setTimeout(() => reach(1), 200)   // gold flash
+    const t2 = setTimeout(() => reach(2), 900)   // badge
+    const t3 = setTimeout(() => reach(3), 1800)  // logo + tagline
+    const t4 = setTimeout(() => reach(4), 3000)  // buttons
     return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); clearTimeout(t4) }
   }, [])
 
@@ -87,7 +88,7 @@ export function Component() {
   return (
     <div
       onClick={phase < 4 ? skipIntro : undefined}
-      className="min-h-screen bg-bfa-dark flex flex-col items-center justify-center relative overflow-hidden"
+      className="min-h-screen py-8 bg-bfa-dark flex flex-col items-center justify-center relative overflow-hidden"
       style={{ cursor: phase < 4 ? 'pointer' : 'default' }}
     >
       <style>{KEYFRAMES}</style>
@@ -109,24 +110,14 @@ export function Component() {
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_60%_at_50%_0%,rgba(46,139,74,0.3)_0%,transparent_70%)]" />
 
       <div className="relative z-10 flex flex-col items-center gap-6">
-        {/* BFA logo — phase 2 */}
+        {/* Phase 2 — el logo del BFA va dentro de la imagen de la portada */}
         {phase >= 2 && (
-          <div
-            className="flex flex-col items-center gap-2"
-            style={{
-              animation: 'splash-rise 0.7s cubic-bezier(0.34,1.56,0.64,1) both, splash-pulse-badge 3s ease-in-out infinite 1s',
-            }}
+          <p
+            className="text-bfa-gold-500/70 font-mono text-[10px] tracking-[4px] uppercase"
+            style={{ animation: 'splash-rise 0.7s cubic-bezier(0.34,1.56,0.64,1) both' }}
           >
-            <img
-              src="/logo-bfa.png"
-              alt="Banco de Fomento Agropecuario"
-              className="h-16 sm:h-20 w-auto"
-              style={{ filter: 'drop-shadow(0 6px 24px rgba(245,197,24,0.3))' }}
-            />
-            <p className="text-bfa-gold-500/70 font-mono text-[10px] tracking-[4px] uppercase">
-              Est. 1973 · El Salvador
-            </p>
-          </div>
+            Est. 1973 · El Salvador
+          </p>
         )}
 
         {/* Logo — phase 3 */}
@@ -134,9 +125,9 @@ export function Component() {
           <h1 style={{ animation: 'splash-rise 0.9s cubic-bezier(0.34,1.56,0.64,1) both' }}>
             <img
               src="/bfa/logo-agropoly.webp"
-              alt="AGROPOLY"
-              width={720} height={235}
-              className="w-[min(90vw,460px)] h-auto rounded-2xl shadow-2xl"
+              alt="AGROPOLY y Educación Financiera, Banco de Fomento Agropecuario"
+              width={1386} height={588}
+              className="w-[min(92vw,560px)] h-auto rounded-2xl shadow-2xl"
             />
           </h1>
         )}
@@ -179,26 +170,29 @@ export function Component() {
 
         {/* Footer hint */}
         {phase >= 4 && (
-          <p
-            className="text-bfa-cream/30 text-xs font-mono tracking-widest mt-8"
+          <footer
+            className="flex flex-col items-center gap-2 mt-8 px-6 text-center"
             style={{ animation: 'splash-rise 0.5s ease-out 0.6s both' }}
           >
-            🌾 AGROPOLY BFA — VERSIÓN APEX
-          </p>
-        )}
-
-        {/* Skip hint during intro */}
-        {phase < 4 && (
-          <p
-            className="absolute bottom-6 left-1/2 -translate-x-1/2 text-bfa-cream/30 text-xs font-mono tracking-widest"
-          >
-            click para saltar
-          </p>
+            <p className="text-bfa-cream/30 text-xs font-mono tracking-widest">🌾 AGROPOLY BFA — VERSIÓN APEX</p>
+            <p className="max-w-sm text-bfa-cream/60 text-xs leading-snug">{RIGHTS_LINE}</p>
+            <button type="button" onClick={() => setShowRights(true)} className="px-3 py-2 text-xs text-bfa-green-300 underline">
+              Derechos y marcas
+            </button>
+          </footer>
         )}
       </div>
 
+      {/* Skip hint during intro */}
+      {phase < 4 && (
+        <p className="absolute bottom-6 left-1/2 -translate-x-1/2 text-bfa-cream/30 text-xs font-mono tracking-widest">
+          click para saltar
+        </p>
+      )}
+
       {showRules && <RulesModal onClose={() => setShowRules(false)} />}
       {sharing && <ShareGame onClose={() => setSharing(false)} />}
+      {showRights && <RightsNotice onClose={() => setShowRights(false)} />}
     </div>
   )
 }

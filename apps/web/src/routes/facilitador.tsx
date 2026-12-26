@@ -3,6 +3,7 @@
 
 import { Link } from 'react-router-dom'
 import { HABITS, HABIT_IDS } from '../lib/habits'
+import { RIGHTS_LINE } from '../lib/rights'
 
 const PLAN: Array<{ minutes: number; title: string; steps: string[] }> = [
   {
@@ -107,7 +108,7 @@ export function Component() {
           <ul className="mt-1 list-disc pl-5 space-y-1">{CARE.map(c => <li key={c}>{c}</li>)}</ul>
         </section>
 
-        <p className="text-xs text-black/60">Los montos y porcentajes del juego son inventados: no son condiciones del BFA.</p>
+        <p className="text-xs text-black/60">Los montos y porcentajes del juego son inventados: no son condiciones del BFA. {RIGHTS_LINE}</p>
       </div>
     </main>
   )

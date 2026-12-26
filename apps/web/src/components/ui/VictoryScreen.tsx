@@ -16,6 +16,7 @@ import { playHaptic } from '../../lib/haptics'
 import { Confetti } from './Confetti'
 import { PlayerLedger } from './PlayerLedger'
 import { LearningReport } from './LearningReport'
+import { RIGHTS_LINE } from '../../lib/rights'
 
 
 const VICTORY_KEYFRAMES = `
@@ -345,6 +346,9 @@ export function VictoryScreen({ mode }: { mode: 'solo' | 'multi' }) {
               PRESENTADO POR BFA · EL SALVADOR
             </span>
           </div>
+          <p style={{ marginTop: '6px', textAlign: 'center', color: 'rgba(253,248,238,0.55)', fontSize: '10px', lineHeight: 1.4 }}>
+            {RIGHTS_LINE}
+          </p>
         </div>
       </div>
     </>

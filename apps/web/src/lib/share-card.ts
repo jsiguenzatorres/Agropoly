@@ -60,7 +60,7 @@ export interface ShareCardModel {
 
 export const MAX_ROWS = 4
 export const MAX_NAME_CHARS = 18
-export const FOOTER_TEXT = 'Banco de Fomento Agropecuario · El Salvador'
+export const FOOTER_TEXT = '© 2026 Banco de Fomento Agropecuario · El Salvador'
 const MEDALS = ['🥇', '🥈', '🥉']
 
 export function formatFomentos(n: number): string {
