@@ -10,7 +10,7 @@ import { useLearningStore } from '../../store/learningStore'
 import { buildReport } from '../../lib/farm-report'
 import { plantSeed } from '../../lib/seed'
 import { enqueue, isBrief, isNewGame, sceneData, sceneFor, snapOf, type Queued, type Snap } from '../../scenes/scene-rules'
-import { scenesOn } from '../../scenes/when'
+import { scenesOn, seen } from '../../scenes/when'
 import type { SceneId } from '../../scenes/types'
 
 type Player = ComponentType<{ id: SceneId; data: Queued['data']; brief?: boolean; onEnd: () => void }>
@@ -29,7 +29,7 @@ export function SceneDirector({ mode }: { mode: 'solo' | 'multi' }) {
   const { game, pending, mySessionId } = useGameSource(mode)
   const soloId = useGameStore(s => s.gameId), spectator = useMultiplayerStore(s => s.isSpectator)
   const setBusy = usePresentationStore(s => s.setBusy)
-  const last = useRef<Snap | null>(null), seen = useRef(new Set<SceneId>()), waiting = useRef<Queued | null>(null), busyPlaying = useRef(false)
+  const last = useRef<Snap | null>(null), waiting = useRef<Queued | null>(null), busyPlaying = useRef(false)
   const [playing, setPlaying] = useState<(Queued & { Player: Player }) | null>(null)
 
   const meId = mode === 'multi' ? spectator ? undefined : mySessionId : game?.players.find(p => !p.isAI)?.id
@@ -37,16 +37,16 @@ export function SceneDirector({ mode }: { mode: 'solo' | 'multi' }) {
 
   useEffect(() => {
     if (!game || !meId || !now) return
-    const prev = last.current, id = sceneFor(prev, now)
+    const prev = last.current, id = sceneFor(prev, now, seen)
     last.current = now
-    if (isNewGame(prev, now)) { seen.current.clear(); waiting.current = null; if (!busyPlaying.current) setBusy(KEY, false) }
+    if (isNewGame(prev, now)) { seen.clear(); waiting.current = null; if (!busyPlaying.current) setBusy(KEY, false) }
     if (id === 'apoyo') {
       const { diary } = useLearningStore.getState()
       plantSeed(buildReport(diary, game.board).focus)   // la semilla queda aunque no se vea la escena
     }
     const data = id && scenesOn() ? sceneData(game, meId) : null
     if (!id || !data) return
-    waiting.current = enqueue(waiting.current, { id, data, brief: isBrief(id, seen.current), at: Date.now() })
+    waiting.current = enqueue(waiting.current, { id, data, brief: isBrief(id, seen), at: Date.now() })
     setBusy(KEY, true, 60_000)
     void loadPlayer()
   }, [now?.gameKey, now?.position, now?.jailed, now?.jailTurns, now?.bankrupt, now?.over]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -66,7 +66,7 @@ export function SceneDirector({ mode }: { mode: 'solo' | 'multi' }) {
         const scene = waiting.current
         waiting.current = null
         if (!Player || !scene) { busyPlaying.current = false; free(); return }
-        seen.current.add(scene.id)
+        seen.add(scene.id)
         setPlaying({ ...scene, Player })
       })
     }, 100)

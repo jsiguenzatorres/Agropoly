@@ -4,7 +4,8 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { BOARD_DATA } from '@agropoly/game-engine'
 import { useActiveGame, useActiveGameId, useActiveLastDice, useGameMode } from '../../store/GameModeContext'
 import { useMultiplayerStore } from '../../store/multiplayerStore'
-import { scenesOn } from '../../scenes/when'
+import { scenesOn, seen } from '../../scenes/when'
+import { moveScene } from '../../scenes/scene-rules'
 import { useTravelStore } from '../../store/travelStore'
 import { ownerTag } from '../../lib/announcements'
 
@@ -72,7 +73,7 @@ export function TravelCinematic() {
       positions.current[p.id] = p.position
       if (newGame || prev === undefined || prev === p.position || p.isAI) continue
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) continue
-      // A mi ficha, la tormenta y los imprevistos los cuenta su escena: la carreta no la repite ni la alarga
+      // Lo que a mi ficha le cuenta una escena, la carreta no lo repite ni lo alarga
       const mine = scenesOn() && (mode === 'solo' || p.id === mySessionId)
       if (mine && p.jailed) continue
       // Al pasar se ve de quién es cada casilla, sin narrarlo
@@ -81,7 +82,7 @@ export function TravelCinematic() {
         const tag = ownerTag(space, game.players, p.id)
         if (tag) owners[space.id] = tag
       }
-      const next = { key: Date.now(), route: path(prev, p.position), tokenId: p.tokenId, name: p.name, owners, quick: mine && BOARD_DATA[p.position].type === 'riesgo', ...ambiance(p.position, game.climate) }
+      const next = { key: Date.now(), route: path(prev, p.position), tokenId: p.tokenId, name: p.name, owners, quick: mine && moveScene(prev, p.position, seen) !== null, ...ambiance(p.position, game.climate) }
       window.clearTimeout(timer.current)
       setActive(true)
       timer.current = window.setTimeout(() => setTrip(next), rolled ? DICE_SETTLE_MS : 0)

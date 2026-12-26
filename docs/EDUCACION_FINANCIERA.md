@@ -302,8 +302,8 @@ Animaciones breves, con la figura de quien juega como protagonista y una idea pa
 | E61 | La banca: quien pierde turnos espera sentado, en la escena y en el tablero, viendo jugar a los demás. | Opus | Hecha |
 | E62 | Final de quien gana (la gran cosecha) y de quien no gana (el respaldo del BFA). La idea por practicar queda como semilla y brota al empezar la próxima partida. | Opus | Hecha |
 | E63 | El BFA valida los textos. El respaldo dice «en el juego» para que nadie lo lea como un crédito prometido. | — | Pendiente del BFA |
-| E64 | Las otras 7 casillas: Inicio, Tarjeta Cosecha, Impuesto Agrario, Impuesto de Lujo, Canal BFA, Servicio BFA Agrícola y Feria del Campo, sobre el patrón de `imprevistos.ts`. | Sonnet | Propuesta |
-| E65 | Pruebas de esas 7 y ajustes de texto. | Haiku | Propuesta |
+| E64 | Las otras casillas: Inicio (al caer o al dar la vuelta), Tarjeta Cosecha, Impuesto Agrario, Impuesto de Lujo, Canal BFA, Servicio BFA Agrícola y Ganadero, y Feria del Campo. Cada una sale **una vez por partida**, para no interrumpir a cada rato. | Sonnet | Hecha |
+| E65 | Ajustes de texto de las casillas después de verlas en partida (las pruebas salieron con E64). | Haiku | Pendiente |
 
 ## 8. Lo que no recomiendo
 
